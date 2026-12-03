@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { createTranslator } from "@/lib/i18n";
@@ -61,7 +62,7 @@ export default async function ApplyPage({
       <div className="partner-hero mb-7 flex flex-wrap items-start justify-between gap-5">
         <div>
           <p className="text-sm font-bold tracking-widest text-primary">
-            RBC GO PARTNERS
+            <BrandLogo className="w-24" /> PARTNERS
           </p>
           <h1 className="mt-2 text-3xl font-bold">
             {t("Verify your business")}

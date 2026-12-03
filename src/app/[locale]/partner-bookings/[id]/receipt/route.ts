@@ -22,7 +22,7 @@ export async function GET(
     "RBC GO — Payment receipt",
     `Booking: ${id}`,
     `Vehicle: ${booking.title}`,
-    `Provider: ${booking.business_name}`,
+    "Booked through: RBC GO",
     `Traveler: ${booking.traveler_snapshot.name}`,
     `Paid: THB ${(Number(payment.amount_satang) / 100).toFixed(2)}`,
     `Gateway reference: ${payment.provider_reference}`,

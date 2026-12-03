@@ -1,6 +1,8 @@
 import { staffLoginPath } from "@/lib/staff-navigation";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { homePackages, upcomingOffers } from "@/lib/server/travel-inventory";
+import TravelHome from "@/components/rbc/travel-home";
 import { ScreenRouter } from "@/components/rbc/screen-router";
 import {
   validRoute,
@@ -9,10 +11,19 @@ import {
   type Locale,
 } from "@/lib/domain";
 import { translate } from "@/lib/i18n";
-import { currentAccount } from "@/lib/server/auth";
-import { getDb } from "@/lib/server/db";
+import { currentStaff } from "@/lib/server/staff-auth";
 import { listPublicListings } from "@/lib/server/public-listings";
-type Props = { params: Promise<{ locale: string; slug?: string[] }> };
+type Props = {
+  searchParams: Promise<{
+    service?: string;
+    from?: string;
+    to?: string;
+    start?: string;
+    end?: string;
+    guests?: string;
+  }>;
+  params: Promise<{ locale: string; slug?: string[] }>;
+};
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug = [] } = await params;
   if (
@@ -43,13 +54,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     help: "Help",
   };
   return {
+    ...(!slug.length &&
+      locale === "en" && {
+        description:
+          "Plan your trip to Thailand with EZY Airline flights, stays, car rentals, yacht charters and private jet quotes from RBC GO.",
+      }),
     title: translate(
       locale as Locale,
-      titles[slug[0]] || "Your journey. By road, sea, or sky.",
+      titles[slug[0]] ||
+        (locale === "th"
+          ? "จองเที่ยวบิน ที่พัก และทริปส่วนตัว"
+          : "Flights, stays & private trips in Thailand"),
     ),
   };
 }
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { locale, slug = [] } = await params;
   if (
     [
@@ -68,45 +87,31 @@ export default async function Page({ params }: Props) {
   if (slug[0] === "quote" || (slug[0] === "account" && slug[1] === "requests"))
     redirect(`/${locale}/account/bookings`);
   if (!validRoute(slug)) notFound();
-  if (["partner", "wizard", "operations"].includes(slug[0])) {
-    if (!process.env.DATABASE_URL) notFound();
-    const account = await currentAccount();
-    if (!account)
-      redirect(
-        slug[0] === "operations"
-          ? staffLoginPath(locale)
-          : `/${locale}/partner-login`,
-      );
-    const sql = getDb();
-    if (slug[0] === "operations") {
-      const [staff] = await sql<{ role: string }[]>`
-        select role from rbc_go.staff_members where account_id = ${account.id}
-      `;
-      if (!staff) notFound();
-      redirect(`/${locale}/operations/payments`);
-    } else {
-      const [member] = await sql<{ id: string }[]>`
-        select partners.id from rbc_go.partner_members members
-        join rbc_go.partners partners on partners.id = members.partner_id
-        where members.account_id = ${account.id} and partners.status = 'active'
-      `;
-      if (!member) redirect(`/${locale}/apply`);
-      redirect(`/${locale}/partner/overview`);
-    }
+  if (["partner", "wizard", "apply"].includes(slug[0])) redirect(`/${locale}`);
+  if (slug[0] === "operations") {
+    if (!(await currentStaff())) redirect(staffLoginPath(locale));
+    redirect(`/${locale}/operations/travel`);
   }
-  const publicListings = process.env.DATABASE_URL
-    ? slug[0] === "search"
+  if (!slug.length) {
+    const [criteria, offers, packages] = await Promise.all([
+      searchParams,
+      upcomingOffers(),
+      homePackages(),
+    ]);
+    return (
+      <TravelHome
+        key={JSON.stringify(criteria)}
+        initialTrip={criteria}
+        initialService={criteria.service}
+        offers={offers}
+        packages={packages}
+      />
+    );
+  }
+  const publicListings =
+    process.env.DATABASE_URL && slug[0] === "search"
       ? await listPublicListings(slug[1] as Category)
-      : !slug.length
-        ? (
-            await Promise.all(
-              ["boats", "motorcycles", "cars", "jets"].map(listPublicListings),
-            )
-          )
-            .flat()
-            .slice(0, 12)
-        : []
-    : [];
+      : [];
   return (
     <ScreenRouter
       key={slug.join("/")}

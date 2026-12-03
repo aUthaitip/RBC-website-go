@@ -23,13 +23,10 @@ export async function bookingAccess(accountId: string, bookingId: string) {
   >`
     select bookings.id, bookings.customer_account_id, bookings.listing_id, bookings.status,
       bookings.handed_over_at, bookings.ends_at, listings.title,
-      exists(select 1 from rbc_go.partner_members members join rbc_go.partners partners on partners.id = members.partner_id
-        where members.partner_id = listings.partner_id and members.account_id = ${accountId}
-        and members.role in ('owner','editor') and partners.status = 'active') as can_manage
+      exists(select 1 from rbc_go.staff_members where account_id = ${accountId} and role = 'admin') as can_manage
     from rbc_go.bookings bookings join rbc_go.listings listings on listings.id = bookings.listing_id
     where bookings.id = ${bookingId} and (bookings.customer_account_id = ${accountId}
-      or exists(select 1 from rbc_go.partner_members members where members.partner_id = listings.partner_id and members.account_id = ${accountId})
-      or exists(select 1 from rbc_go.staff_members where account_id = ${accountId}))
+      or exists(select 1 from rbc_go.staff_members where account_id = ${accountId} and role = 'admin'))
   `;
   if (!row) throw new BookingError("booking_not_found");
   return row;
@@ -142,9 +139,7 @@ export async function sendBookingMessage(
         'You have a new booking message. Sign in to read and reply.', '/th/messages/' || ${bookingId}
       from rbc_go.accounts accounts where accounts.id <> ${accountId} and accounts.email is not null
       and (accounts.id = (select customer_account_id from rbc_go.bookings where id = ${bookingId})
-        or accounts.id in (select members.account_id from rbc_go.partner_members members
-          join rbc_go.listings listings on listings.partner_id = members.partner_id
-          join rbc_go.bookings bookings on bookings.listing_id = listings.id where bookings.id = ${bookingId}))
+        or accounts.id in (select account_id from rbc_go.staff_members where role = 'admin'))
       on conflict(dedupe_key) do nothing`;
   });
 }

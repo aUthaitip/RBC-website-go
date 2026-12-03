@@ -1,3 +1,4 @@
+import { DisplayPrice } from "@/components/customer/display-price";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, MapPin, Users } from "lucide-react";
@@ -33,10 +34,6 @@ export default async function PublishedListingPage({
   const account = await currentAccount();
   const saved = account ? await isListingSaved(account.id, id) : false;
   const t = (text: string) => translate(locale, text);
-  const price = new Intl.NumberFormat(
-    locale === "th" ? "th-TH" : locale === "zh" ? "zh-CN" : "en-GB",
-    { style: "currency", currency: "THB", maximumFractionDigits: 2 },
-  );
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 [--primary:#2563eb] md:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,7 +85,7 @@ export default async function PublishedListingPage({
         <CardHeader>
           <CardTitle className="text-xl">{t("Vehicle details")}</CardTitle>
           <CardDescription>
-            {t("Provided by")} {listing.business_name}
+            {t("Booked through RBC GO")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -105,7 +102,7 @@ export default async function PublishedListingPage({
                 {t("Starting price")}
               </dt>
               <dd className="mt-1 text-xl font-semibold text-primary">
-                {price.format(Number(listing.base_price_satang) / 100)}
+                <DisplayPrice satang={listing.base_price_satang} />
               </dd>
             </div>
             <div>
@@ -113,13 +110,13 @@ export default async function PublishedListingPage({
                 {t("Security deposit")}
               </dt>
               <dd className="mt-1 font-semibold">
-                {price.format(Number(listing.deposit_satang) / 100)}
+                <DisplayPrice satang={listing.deposit_satang} />
               </dd>
             </div>
           </dl>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Prices shown are starting prices. Your partner will confirm a final quote after reviewing your dates.",
+              "Prices shown are starting prices. RBC GO will check availability for your dates and send your final quote.",
             )}
           </p>
         </CardContent>
@@ -128,6 +125,7 @@ export default async function PublishedListingPage({
         <PartnerBookingForm
           locale={locale}
           listingId={listing.id}
+          category={listing.category}
           capacity={listing.capacity}
           account={account}
         />

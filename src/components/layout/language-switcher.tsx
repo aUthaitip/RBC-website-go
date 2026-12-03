@@ -40,7 +40,7 @@ const dialogCopy: Record<Locale, { title: string; description: string }> = {
 };
 
 export function LanguageSwitcher({ darkText = false }: { darkText?: boolean }) {
-  const { locale, t } = useRBC();
+  const { locale, t, state, setState } = useRBC();
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -48,10 +48,12 @@ export function LanguageSwitcher({ darkText = false }: { darkText?: boolean }) {
 
   function changeLanguage(language: string) {
     if (language !== "th" && language !== "en" && language !== "zh") return;
+    document.cookie = `rbc_go_language=${language}; Path=/; Max-Age=31536000; SameSite=Lax`;
     setOpen(false);
     if (language !== locale) {
       router.replace(
-        pathname.replace(/^\/(th|en|zh)(?=\/|$)/, `/${language}`),
+        pathname.replace(/^\/(th|en|zh)(?=\/|$)/, `/${language}`) +
+          window.location.search,
         {
           scroll: false,
         },
@@ -59,35 +61,47 @@ export function LanguageSwitcher({ darkText = false }: { darkText?: boolean }) {
     }
   }
 
+  const currencyLabel =
+    locale === "th" ? "สกุลเงิน" : locale === "zh" ? "货币" : "Currency";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          aria-label={t("Language")}
+          size="sm"
+          aria-label={
+            t("Language") + " · " + selected.name + " / " + currencyLabel + " · " + state.currency
+          }
           className={cn(
-            "size-11 shrink-0 rounded-full border border-transparent p-0 text-2xl leading-none",
+            "h-11 shrink-0 gap-1.5 rounded-full px-2 text-sm leading-none",
             darkText
               ? "hover:bg-navy/5 focus-visible:ring-navy/25"
               : "hover:bg-white/15 focus-visible:ring-white/50",
           )}
         >
-          <span role="img" aria-label={selected.name}>
+          <span aria-hidden="true" className="text-lg leading-none">
             {selected.flag}
           </span>
+          <span lang={locale} title={selected.name}>
+            {locale.toUpperCase()}
+          </span>
+          <span aria-hidden="true" className="text-slate-400">
+            /
+          </span>
+          <span>{state.currency}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[min(92vw,880px)] max-w-none gap-6 rounded-3xl bg-white p-6 text-navy shadow-2xl sm:max-w-none sm:p-8">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto w-[min(92vw,880px)] max-w-none gap-6 rounded-3xl bg-white p-6 text-navy shadow-2xl sm:max-w-none sm:p-8">
         <DialogHeader>
           <DialogTitle className="pr-10 text-2xl font-bold leading-snug sm:text-3xl">
-            {dialogCopy[locale].title}
+            {t("Language")} / {currencyLabel}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {dialogCopy[locale].description}
           </DialogDescription>
         </DialogHeader>
         <Separator />
+        <h3 className="font-semibold">{t("Language")}</h3>
         <ToggleGroup
           type="single"
           value={locale}
@@ -113,6 +127,30 @@ export function LanguageSwitcher({ darkText = false }: { darkText?: boolean }) {
                 {language.flag}
               </span>
               <span>{language.name}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <h3 className="font-semibold">{currencyLabel}</h3>
+        <ToggleGroup
+          type="single"
+          aria-label={currencyLabel}
+          value={state.currency}
+          onValueChange={(value) => {
+            if (value === "THB" || value === "USD" || value === "CNY") {
+              setState((s) => ({ ...s, currency: value }));
+              setOpen(false);
+            }
+          }}
+          className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3"
+        >
+          {(["THB", "USD", "CNY"] as const).map((code) => (
+            <ToggleGroupItem
+              key={code}
+              value={code}
+              className="min-h-12 justify-start gap-2 rounded-xl border px-3 data-[state=on]:border-navy"
+            >
+              <strong>{code}</strong>{" "}
+              {new Intl.DisplayNames([locale], { type: "currency" }).of(code)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

@@ -39,6 +39,16 @@ export async function workspaceAction(
     ? value("locale")
     : "th";
   try {
+    if (
+      [
+        "withdrawal-request",
+        "block",
+        "unblock",
+        "handover",
+        "complete",
+      ].includes(value("operation"))
+    )
+      return { error: "Service unavailable.", message: "" };
     switch (value("operation")) {
       case "withdrawal-request":
         await requestPartnerWithdrawal(account.id, value("bookingId"));

@@ -7,13 +7,13 @@ import { Footer } from "@/components/layout/footer";
 import { Toaster } from "@/components/ui/sonner";
 import { useRBC } from "@/components/rbc/provider";
 import { Notice } from "@/components/rbc/common";
-import { cn } from "@/lib/utils";
+
 import { accountAreaForPath } from "@/lib/account-area";
 
 export function SiteShell({ children }: { children: ReactNode }) {
-  const { t, state, storageError } = useRBC();
+  const { t, locale, state, storageError } = useRBC();
   const pathname = usePathname();
-  const isHome = /^\/(th|en|zh)\/?$/.test(pathname);
+
   if (accountAreaForPath(pathname) === "operations") {
     return (
       <>
@@ -36,12 +36,17 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <Notice title="Your browser preferences could not be saved." error />
         </div>
       )}
-      {state.currency === "USD" && (
+      {state.currency !== "THB" && (
         <p className="bg-muted px-4 py-2 text-center text-xs text-muted-foreground">
-          {t("Approximate USD display at THB 35/USD. Billing is in THB.")}
+          {state.currency} ·{" "}
+          {locale === "th"
+            ? "ราคาโดยประมาณตามอัตรา ECB วันที่ 27 พ.ย. 2026 ชำระจริงเป็นบาทไทย"
+            : locale === "zh"
+              ? "按欧洲央行 2026-11-27 参考汇率估算，以泰铢结算。"
+              : "Estimated at ECB rates dated 27 Nov 2026. Billed in THB."}
         </p>
       )}
-      <main id="main" className={cn("min-h-[65vh]", isHome && "-mt-20")}>
+      <main id="main" className="min-h-[65vh]">
         {children}
       </main>
       <Footer />

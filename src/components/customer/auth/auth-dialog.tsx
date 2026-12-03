@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Mail } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
+import { ArrowLeft, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -65,8 +66,7 @@ export default function CustomerAuthDialog({
       <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto p-6 sm:max-w-[480px]">
         <DialogHeader>
           <span className="mb-1 inline-flex items-center gap-1.5 text-lg font-extrabold tracking-tight text-primary">
-            RBC GO
-            <ArrowUpRight className="size-5" />
+            <BrandLogo />
           </span>
           <DialogTitle className="text-2xl font-semibold leading-snug">
             {t(title)}
@@ -236,18 +236,6 @@ export default function CustomerAuthDialog({
             </p>
           </>
         )}
-        <div className="rounded-xl bg-muted p-3 text-center text-sm">
-          <p className="text-muted-foreground">
-            {t("Want to list your vehicles?")}
-          </p>
-          <Link
-            href={href("partner-login")}
-            onClick={onClose}
-            className="font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            {t("Partner sign in")}
-          </Link>
-        </div>
         <div className="border-t pt-4 text-center text-[11px] leading-6 text-muted-foreground">
           <p>{t("Your sign-in is verified securely on the server.")}</p>
           <div className="flex justify-center gap-3">

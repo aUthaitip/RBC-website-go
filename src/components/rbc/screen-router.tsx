@@ -1,6 +1,6 @@
 "use client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Home, SearchResults } from "./discovery";
+import { SearchResults } from "./discovery";
 import type { Category } from "@/lib/domain";
 import type { PublicListing } from "@/lib/server/public-listings";
 import { useRBC } from "./provider";
@@ -30,7 +30,6 @@ export function ScreenRouter({
 }) {
   const { ready } = useRBC();
   const [route, category] = parts;
-  if (!route) return <Home publicListings={publicListings} />;
   if (route === "search")
     return (
       <SearchResults

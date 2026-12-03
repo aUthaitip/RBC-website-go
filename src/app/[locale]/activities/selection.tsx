@@ -1,0 +1,322 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { MapPin, Clock, Minus, Plus, Ship } from "lucide-react";
+import Link from "next/link";
+import type { RiverDeparture } from "@/lib/server/river-tickets";
+import { bookRiver } from "./actions";
+
+export function RiverSelection({
+  locale,
+  options,
+  signedIn,
+  reference,
+  initialDay,
+  initialId,
+  initialQty,
+  initialChildren,
+}: {
+  locale: string;
+  options: RiverDeparture[];
+  signedIn: boolean;
+  reference: string;
+  initialDay?: string;
+  initialId?: string;
+  initialQty: number;
+  initialChildren: number;
+}) {
+  const router = useRouter();
+  const l = (en: string, th: string, zh: string) =>
+    locale === "th" ? th : locale === "zh" ? zh : en;
+  const days = [...new Set(options.map((o) => o.departure.slice(0, 10)))];
+  const [day, setDay] = useState(
+    initialDay && days.includes(initialDay) ? initialDay : days[0],
+  );
+  const [id, setId] = useState(initialId ?? "");
+  const [quantity, setQuantity] = useState(
+    Number.isInteger(initialQty) && initialQty >= 1 && initialQty <= 99
+      ? initialQty
+      : 1,
+  );
+  const [childCount, setChildCount] = useState(
+    Number.isInteger(initialChildren) &&
+      initialChildren >= 0 &&
+      initialChildren < 99
+      ? initialChildren
+      : 0,
+  );
+  const [failed, setFailed] = useState(false),
+    [pending, start] = useTransition();
+  const shown = options.filter((o) => o.departure.startsWith(day));
+  const selected = shown.find((o) => o.id === id) ?? shown[0];
+  const money = (satang: number) =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "THB",
+      currencyDisplay: "code",
+    }).format(satang / 100);
+  if (!selected)
+    return (
+      <div className="rounded-2xl border bg-secondary/40 p-6">
+        <h3 className="font-semibold">
+          {l(
+            "No departures on sale yet",
+            "ยังไม่มีรอบเรือเปิดจอง",
+            "暂无可订班次",
+          )}
+        </h3>
+        <p className="mt-2 text-sm">
+          {l(
+            "Boarding piers, prices and departure times will appear here when RBC GO opens reservations.",
+            "เมื่อ RBC GO เปิดจอง คุณจะเห็นท่าเรือ ราคา และเวลาออกเรือที่นี่",
+            "RBC GO 开放预订后，此处将显示码头、票价和出发时间。",
+          )}
+        </p>
+      </div>
+    );
+  const children = selected.child_price_satang === null ? 0 : childCount;
+  const totalTickets = quantity + children;
+  const valid =
+    Number.isInteger(quantity) &&
+    quantity >= 1 &&
+    totalTickets <= Math.min(99, selected.available);
+  const next =
+    `/${locale}/activities?` +
+    new URLSearchParams({
+      day,
+      departure: selected.id,
+      qty: String(quantity),
+      children: String(children),
+    });
+  return (
+    <form
+      className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!signedIn || !valid || pending) return;
+        setFailed(false);
+        start(async () => {
+          try {
+            const ok = await bookRiver(
+              reference,
+              selected.id,
+              totalTickets,
+              selected.price_satang,
+              children,
+              selected.child_price_satang ?? 0,
+            );
+            if (ok)
+              router.push(`/${locale}/account/bookings#river-${reference}`);
+            else setFailed(true);
+          } catch {
+            setFailed(true);
+          }
+        });
+      }}
+    >
+      <fieldset disabled={pending} className="min-w-0 space-y-5">
+        <legend className="mb-3 font-semibold">
+          {l("Travel date", "วันเดินทาง", "出行日期")}
+        </legend>
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {days.map((d) => (
+            <button
+              type="button"
+              key={d}
+              aria-pressed={d === day}
+              onClick={() => {
+                setDay(d);
+                setId("");
+                setChildCount(0);
+                setQuantity(1);
+                setFailed(false);
+              }}
+              className="shrink-0 rounded-lg border border-navy/15 px-4 py-3 aria-pressed:bg-navy aria-pressed:text-white motion-safe:transition-colors"
+            >
+              {new Intl.DateTimeFormat(locale, {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+                timeZone: "UTC",
+              }).format(new Date(d + "T12:00:00Z"))}
+            </button>
+          ))}
+        </div>
+        <fieldset className="grid gap-3">
+          <legend className="mb-3 font-semibold">
+            {l(
+              "Departure & boarding pier",
+              "รอบเรือและท่าขึ้นเรือ",
+              "班次及登船码头",
+            )}
+          </legend>
+          {shown.map((o) => (
+            <label
+              key={o.id}
+              className="grid cursor-pointer gap-3 rounded-xl border border-navy/15 bg-white p-4 has-checked:border-[#96734f] has-checked:shadow-sm motion-safe:transition-colors"
+            >
+              <span className="flex flex-wrap items-center gap-4">
+                {o.has_photo && (
+                  <Image
+                    unoptimized
+                    src={`/api/river-photos/${o.id}`}
+                    alt={o.title}
+                    width={160}
+                    height={108}
+                    className="h-24 w-36 rounded-lg object-cover"
+                  />
+                )}
+                <span className="min-w-0 flex-1">
+                  <strong className="font-serif text-xl">{o.title}</strong>
+                  <span className="mt-2 flex items-center gap-2">
+                    <MapPin size={16} />
+                    {o.pier}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Clock size={16} />
+                    {o.departure.slice(11)}
+                    {o.finish &&
+                      " – " +
+                        (o.finish.slice(0, 10) === day
+                          ? o.finish.slice(11)
+                          : o.finish)}
+                  </span>
+                </span>
+                <span className="font-semibold">{money(o.price_satang)}</span>
+                <input
+                  type="radio"
+                  name="departure"
+                  checked={selected.id === o.id}
+                  onChange={() => {
+                    setId(o.id);
+                    setQuantity(1);
+                    setChildCount(0);
+                    setFailed(false);
+                  }}
+                />
+              </span>
+              {o.cancellation && (
+                <span className="border-t pt-2 text-sm text-muted-foreground">
+                  {o.cancellation}
+                </span>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      </fieldset>
+      <aside className="grid gap-4 rounded-xl bg-navy p-6 text-white shadow-lg lg:sticky lg:top-32">
+        <h3 className="font-serif text-2xl">
+          {l("Your reservation", "สรุปการจอง", "预订详情")}
+        </h3>
+        <div className="border-y border-white/25 py-4">
+          <strong className="flex items-center gap-2">
+            <Ship size={18} />
+            {selected.title}
+          </strong>
+          <p>
+            {selected.departure} · {selected.pier}
+          </p>
+          {selected.instructions && (
+            <p className="mt-2 text-sm">{selected.instructions}</p>
+          )}
+        </div>
+        {[
+          {
+            label:
+              selected.child_price_satang === null
+                ? l("Tickets", "จำนวนตั๋ว", "船票")
+                : l("Adults", "ผู้ใหญ่", "成人"),
+            value: quantity,
+            set: setQuantity,
+            min: 1,
+            price: selected.price_satang,
+          },
+          ...(selected.child_price_satang === null
+            ? []
+            : [
+                {
+                  label:
+                    l("Children", "เด็ก", "儿童") + " · " + selected.child_ages,
+                  value: children,
+                  set: setChildCount,
+                  min: 0,
+                  price: selected.child_price_satang,
+                },
+              ]),
+        ].map((row) => (
+          <div
+            key={row.label}
+            className="flex items-center justify-between gap-2"
+          >
+            <span>
+              {row.label}
+              <small className="block text-white/75">{money(row.price)}</small>
+            </span>
+            <div className="flex items-center rounded-md border border-white/40">
+              <button
+                aria-label={"− " + row.label}
+                disabled={pending || row.value <= row.min}
+                type="button"
+                onClick={() => row.set(row.value - 1)}
+                className="p-3 disabled:opacity-30"
+              >
+                <Minus size={14} />
+              </button>
+              <output className="min-w-5 text-center">{row.value}</output>
+              <button
+                aria-label={"+ " + row.label}
+                type="button"
+                disabled={
+                  pending || totalTickets >= Math.min(99, selected.available)
+                }
+                onClick={() => row.set(row.value + 1)}
+                className="p-3 disabled:opacity-30"
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+        <div
+          aria-live="polite"
+          className="flex flex-wrap items-baseline justify-between gap-2 border-t border-white/25 pt-4"
+        >
+          <span>{l("Pay at the pier", "ยอดชำระที่ท่าเรือ", "码头付款")}</span>
+          <strong className="font-serif text-2xl">
+            {money(
+              selected.price_satang * quantity +
+                (selected.child_price_satang ?? 0) * children,
+            )}
+          </strong>
+        </div>
+        {signedIn ? (
+          <button
+            disabled={pending || !valid}
+            className="rounded-lg bg-[#ebd4af] p-3 font-semibold text-navy disabled:opacity-50"
+          >
+            {l("Reserve tickets", "จองตั๋ว", "预订船票")}
+          </button>
+        ) : (
+          valid && (
+            <Link
+              className="rounded-lg bg-[#ebd4af] p-3 text-center font-semibold text-navy"
+              href={`/${locale}/email?next=${encodeURIComponent(next)}`}
+            >
+              {l("Sign in to reserve", "เข้าสู่ระบบเพื่อจอง", "登录以预订")}
+            </Link>
+          )
+        )}
+        {failed && (
+          <p role="alert">
+            {l(
+              "Booking could not be confirmed. Check My bookings or refresh departures.",
+              "ยืนยันการจองไม่ได้ โปรดตรวจหน้าการจองของฉันหรือโหลดรอบเรือใหม่",
+              "预订未能确认。请查看我的预订或刷新班次。",
+            )}
+          </p>
+        )}
+      </aside>
+    </form>
+  );
+}

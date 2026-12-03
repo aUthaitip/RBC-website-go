@@ -7,7 +7,7 @@ export default function NotFound() {
         ไม่พบหน้านี้ / Page not found
       </h1>
       <Link
-        href="/th"
+        href="/"
         className="rounded-xl bg-primary px-6 py-3 text-primary-foreground"
       >
         กลับหน้าหลัก / Back home

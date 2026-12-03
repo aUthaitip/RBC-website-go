@@ -42,10 +42,10 @@ export default async function PartnerBookingDetail({
     paymentState,
   );
   const statusLabels: Record<string, string> = {
-    requested: t("Awaiting partner quote"),
+    requested: t("Awaiting a quote from RBC GO"),
     held: t("Awaiting payment"),
     confirmed: t("Booking confirmed"),
-    declined: t("Partner declined the request"),
+    declined: t("RBC GO could not confirm this request"),
     cancelled: t("Cancelled"),
     expired: t("Quote expired"),
     completed: t("Completed"),
@@ -74,7 +74,7 @@ export default async function PartnerBookingDetail({
             {t("Messages")}
           </Link>
         </Button>
-        <p className="mt-1 text-muted-foreground">{booking.business_name}</p>
+        <p className="mt-1 text-muted-foreground">RBC GO</p>
         <p className="mt-5 rounded-xl bg-secondary p-4 font-semibold">
           {t(statusLabels[displayStatus] ?? displayStatus)}
         </p>

@@ -1,0 +1,68 @@
+import {
+  TicketsPlane,
+  BedDouble,
+  Plane,
+  Ticket,
+  CarFront,
+  Sailboat,
+  PlaneTakeoff,
+} from "lucide-react";
+
+export const services = [
+  {
+    id: "bundle",
+    icon: TicketsPlane,
+    en: "Flight + Stay",
+    th: "เที่ยวบิน + ที่พัก",
+    zh: "机票 + 住宿",
+    manage: "travel?service=bundle",
+  },
+  {
+    id: "hotel",
+    icon: BedDouble,
+    en: "Stays",
+    th: "ที่พัก",
+    zh: "住宿",
+    manage: "travel?service=hotel",
+  },
+  {
+    id: "flight",
+    icon: Plane,
+    en: "Flights",
+    th: "เที่ยวบิน",
+    zh: "机票",
+    manage: "travel?service=flight",
+  },
+  {
+    id: "activities",
+    icon: Ticket,
+    en: "Activities",
+    th: "กิจกรรม",
+    zh: "活动",
+    manage: "activities",
+  },
+  {
+    id: "car",
+    icon: CarFront,
+    en: "Car rental",
+    th: "เช่ารถ",
+    zh: "租车",
+    manage: "listings?category=cars",
+  },
+  {
+    id: "boat",
+    icon: Sailboat,
+    en: "Boat charter",
+    th: "เหมาลำเรือ",
+    zh: "包船",
+    manage: "listings?category=boats",
+  },
+  {
+    id: "jet",
+    icon: PlaneTakeoff,
+    en: "Private jet",
+    th: "เครื่องบินส่วนตัว",
+    zh: "私人飞机",
+    manage: "travel?service=jet",
+  },
+] as const;

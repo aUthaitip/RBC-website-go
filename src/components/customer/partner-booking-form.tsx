@@ -18,9 +18,11 @@ export function PartnerBookingForm({
   listingId,
   capacity,
   account,
+  category,
 }: {
   locale: string;
   listingId: string;
+  category: string;
   capacity: number;
   account: {
     display_name: string;
@@ -28,7 +30,9 @@ export function PartnerBookingForm({
     traveler_phone: string | null;
   } | null;
 }) {
-  const { t } = useRBC();
+  const { t, state: preferences } = useRBC();
+  const trip =
+    preferences.search.category === category ? preferences.search : null;
   const [state, action, pending] = useActionState(submitBookingRequest, {
     error: "",
   });
@@ -37,9 +41,7 @@ export function PartnerBookingForm({
       <div className="rounded-2xl border bg-card p-6">
         <h2 className="text-xl font-semibold">{t("Request a booking")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t(
-            "Sign in to choose your dates and request a quote from the partner.",
-          )}
+          {t("Sign in to choose your dates and request a quote from RBC GO.")}
         </p>
         <Button asChild className="mt-4">
           <Link
@@ -58,7 +60,7 @@ export function PartnerBookingForm({
         <h2 className="text-xl font-semibold">{t("Request a booking")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {t(
-            "The partner will check availability and confirm your final price before payment.",
+            "RBC GO will check availability and confirm your final price before payment.",
           )}
         </p>
       </div>
@@ -66,6 +68,9 @@ export function PartnerBookingForm({
         <label className="text-sm font-medium">
           {t("Start (Bangkok time)")}
           <Input
+            defaultValue={
+              trip?.date ? trip.date + "T" + (trip.time || "09:00") : undefined
+            }
             name="startsAt"
             type="datetime-local"
             required
@@ -75,6 +80,11 @@ export function PartnerBookingForm({
         <label className="text-sm font-medium">
           {t("End (Bangkok time)")}
           <Input
+            defaultValue={
+              trip?.returnDate && category === "cars"
+                ? trip.returnDate + "T" + (trip.returnTime || "17:00")
+                : undefined
+            }
             name="endsAt"
             type="datetime-local"
             required
@@ -121,7 +131,7 @@ export function PartnerBookingForm({
             type="number"
             min={1}
             max={capacity}
-            defaultValue={1}
+            defaultValue={Math.min(capacity, trip?.guests ?? 1)}
             required
             className="mt-2"
           />
@@ -130,6 +140,11 @@ export function PartnerBookingForm({
       <label className="block text-sm font-medium">
         {t("Additional details")}
         <textarea
+          defaultValue={
+            category === "jets" && trip
+              ? trip.location + " → " + trip.destination
+              : undefined
+          }
           name="note"
           maxLength={1000}
           rows={3}

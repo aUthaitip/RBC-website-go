@@ -35,7 +35,7 @@ export default async function PartnerBookingsPage({
               <span className="text-sm">{t(booking.status)}</span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {booking.business_name} ·{" "}
+              RBC GO ·{" "}
               {booking.starts_at.toLocaleString(
                 locale === "th" ? "th-TH" : locale === "zh" ? "zh-CN" : "en-GB",
                 {

@@ -13,7 +13,7 @@ export default async function HelpPage({
     [
       "booking",
       "Booking help",
-      "Choose a published vehicle, request your dates, and wait for the partner to confirm a final quote. Pay only after reviewing that quote.",
+      "For vehicle bookings, choose your dates and send a request to RBC GO. We will check availability and send a quote for you to review before payment.",
     ],
     [
       "cancellations",
@@ -33,7 +33,7 @@ export default async function HelpPage({
     [
       "support",
       "Booking support",
-      "Open a booking from My Bookings to message your partner and support team. Messages remain available after you sign in on another device.",
+      "Open your vehicle reservation in My Bookings to message the RBC GO team.",
     ],
   ];
   const support = process.env.SUPPORT_EMAIL;

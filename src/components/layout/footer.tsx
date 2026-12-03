@@ -2,36 +2,54 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { categories } from "@/lib/domain";
 import { useRBC } from "@/components/rbc/provider";
 
 export function Footer() {
-  const { t, href } = useRBC();
+  const { t, href, locale } = useRBC();
   const pathname = usePathname();
   const workspace = pathname.split("/")[2];
   const internal = workspace === "partner" || workspace === "operations";
   return (
     <footer className="bg-navy pb-24 pt-8 text-white md:pb-8">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 md:px-5 md:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 md:px-5 md:grid-cols-[2fr_1fr_1fr]">
         <div>
           <Link
             href={href()}
-            className="flex items-center gap-3 text-3xl font-bold"
+            className="inline-flex rounded-md bg-white px-3 py-2"
           >
-            RBC GO
-            <ArrowUpRight className="size-7" />
+            <BrandLogo className="w-32" />
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-7 text-white/65">
-            {t(
-              "Discover and book cars, motorcycles, boats, and private jets from trusted service partners.",
-            )}
+            {locale === "th"
+              ? "เที่ยวบิน EZY Airline ที่พัก และทริปส่วนตัวทั่วไทย"
+              : "EZY Airline flights, stays and private travel in Thailand."}
           </p>
         </div>
         {[
           {
             title: "Explore",
-            links: categories.map((c) => [c.name, `search/${c.id}`]),
+            links: [
+              [
+                locale === "th" ? "เที่ยวบิน + ที่พัก" : "Flight + Stay",
+                "?service=bundle#travel-booking",
+              ],
+              [
+                locale === "th" ? "ที่พัก" : "Stays",
+                "?service=hotel#travel-booking",
+              ],
+              [
+                locale === "th" ? "เที่ยวบิน" : "Flights",
+                "?service=flight#travel-booking",
+              ],
+              ...categories.map((c) => [
+                c.name,
+                c.id === "jets"
+                  ? "?service=jet#travel-booking"
+                  : `search/${c.id}`,
+              ]),
+            ],
           },
           {
             title: "Support",
@@ -40,13 +58,6 @@ export function Footer() {
               ["My Bookings", "account/bookings"],
               ["Cancellation and refunds", "help#cancellations"],
               ["Data and privacy", "help#privacy"],
-            ],
-          },
-          {
-            title: "Partners",
-            links: [
-              ["Become a Partner", "partner-signup"],
-              ["Partner portal", "partner/overview"],
             ],
           },
         ].map((group) => (
@@ -61,7 +72,7 @@ export function Footer() {
             </div>
           </div>
         ))}
-        <div className="border-t border-white/15 pt-6 text-xs text-white/50 md:col-span-4">
+        <div className="border-t border-white/15 pt-6 text-xs text-white/50 md:col-span-3">
           © 2026 RBC GO
           {internal && (
             <div className="mt-3 flex flex-wrap items-center gap-4">

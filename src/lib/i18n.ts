@@ -20,7 +20,7 @@ import zhBooking from "./translations/zh/booking.json";
 import zhAccount from "./translations/zh/account.json";
 import zhExperiences from "./translations/zh/experiences.json";
 import zhCatalog from "./translations/zh/catalog.json";
-import type { Locale } from "./domain";
+import type { Currency, Locale } from "./domain";
 
 // Keep the public translate() API stable while editing copy in page-specific files.
 const dictionary: Record<string, string> = {
@@ -57,11 +57,11 @@ export function createTranslator(locale: string) {
 }
 export function bookingStatusLabel(locale: string, status: string) {
   const labels: Record<string, string> = {
-    requested: "Awaiting partner quote",
+    requested: "Awaiting a quote from RBC GO",
     held: "Awaiting payment",
     confirmed: "Booking confirmed",
     completed: "Completed",
-    declined: "Partner declined the request",
+    declined: "RBC GO could not confirm this request",
     cancelled: "Cancelled",
     expired: "Quote expired",
   };
@@ -109,11 +109,19 @@ export const formatDate = (locale: Locale, date: string) =>
       year: "numeric",
     },
   ).format(new Date(`${date}T12:00:00`));
-export const money = (amount: number, currency: "THB" | "USD") =>
-  new Intl.NumberFormat("en-US", {
+// ECB reference rates per EUR, 2026-11-27. Bookings are settled in THB.
+const perEuro = { THB: 37.177, USD: 1.0957, CNY: 7.2912 };
+export const money = (
+  baht: number,
+  currency: Currency,
+  locale: string = "en-US",
+) =>
+  new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
-  })
-    .format(currency === "USD" ? amount / 35 : amount)
-    .replace("THB", "฿");
+    currencyDisplay: "code",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(
+    currency === "THB" ? baht : (baht * perEuro[currency]) / perEuro.THB,
+  );

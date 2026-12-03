@@ -15,12 +15,7 @@ import { useRBC } from "@/components/rbc/provider";
 import type { PublicListing } from "@/lib/server/public-listings";
 
 export function PublishedListingCard({ listing }: { listing: PublicListing }) {
-  const { t, href, locale } = useRBC();
-  const price = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "THB",
-    maximumFractionDigits: 2,
-  });
+  const { t, href, amount } = useRBC();
   return (
     <Card className="overflow-hidden py-0 md:flex-row md:gap-0">
       <div className="relative aspect-[1.5] bg-muted md:aspect-auto md:min-h-60 md:w-[38%] md:shrink-0">
@@ -41,7 +36,7 @@ export function PublishedListingCard({ listing }: { listing: PublicListing }) {
             <Link href={href(`listing/${listing.id}`)}>{listing.title}</Link>
           </CardTitle>
           <CardDescription>
-            {listing.location_text} · {listing.business_name}
+            {listing.location_text} · RBC GO
           </CardDescription>
         </CardHeader>
         <CardContent className="flex-1">
@@ -55,7 +50,7 @@ export function PublishedListingCard({ listing }: { listing: PublicListing }) {
         <CardFooter className="mt-auto justify-between gap-3 py-3">
           <div>
             <p className="font-semibold">
-              {price.format(Number(listing.base_price_satang) / 100)}
+              {amount(Number(listing.base_price_satang) / 100)}
             </p>
             <Badge variant="secondary" className="mt-2">
               {t("Booking requests open")}

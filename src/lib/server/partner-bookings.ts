@@ -221,6 +221,7 @@ export async function decidePartnerBooking(
   bookingId: string,
   decision: "quote" | "decline",
   amountBaht: string,
+  staffReview = false,
 ) {
   if (!uuid.test(bookingId)) throw new BookingError("invalid_booking");
   let amount = 0;
@@ -248,9 +249,9 @@ export async function decidePartnerBooking(
         listings.base_price_satang::text, bookings.deposit_satang::text
       from rbc_go.bookings bookings join rbc_go.listings listings on listings.id = bookings.listing_id
       join rbc_go.partners partners on partners.id = listings.partner_id
-      join rbc_go.partner_members members on members.partner_id = partners.id
-      where bookings.id = ${bookingId} and members.account_id = ${accountId}
-        and members.role in ('owner', 'editor') and partners.status = 'active'
+      where bookings.id = ${bookingId} and partners.status = 'active'
+        and (case when ${staffReview} then exists(select 1 from rbc_go.staff_members staff where staff.account_id=${accountId} and staff.role='admin')
+             else exists(select 1 from rbc_go.partner_members members where members.partner_id=partners.id and members.account_id=${accountId} and members.role in ('owner','editor')) end)
         and bookings.status = 'requested' for update of bookings
     `;
       if (!booking) throw new BookingError("booking_locked");

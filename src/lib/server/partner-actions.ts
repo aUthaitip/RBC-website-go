@@ -1,4 +1,5 @@
 "use server";
+import { requirePartnerPortal } from "@/lib/server/partner-portal";
 
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -52,6 +53,7 @@ export async function registerPartner(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  requirePartnerPortal();
   if (!process.env.DATABASE_URL) return { error: "service_unavailable" };
   try {
     const challenge = await beginPartnerEmailRegistration(
@@ -75,6 +77,7 @@ export async function verifyPartnerRegistration(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  requirePartnerPortal();
   const locale = localeFrom(form);
   if (!process.env.DATABASE_URL) return { error: "service_unavailable" };
   const cookieStore = await cookies();
@@ -103,6 +106,7 @@ export async function resendPartnerRegistrationCode(
   _previous: FormResult,
   _form: FormData,
 ): Promise<FormResult> {
+  requirePartnerPortal();
   void _previous;
   void _form;
   const challengeId =
@@ -123,6 +127,7 @@ export async function resendPartnerRegistrationCode(
 }
 
 export async function changePartnerRegistrationEmail(form: FormData) {
+  requirePartnerPortal();
   const locale = localeFrom(form);
   const cookieStore = await cookies();
   cookieStore.delete(partnerChallengeCookieName);
@@ -133,6 +138,7 @@ export async function loginPartner(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  requirePartnerPortal();
   const locale = localeFrom(form);
   if (!process.env.DATABASE_URL) return { error: "service_unavailable" };
   try {
@@ -151,6 +157,7 @@ export async function submitPartner(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  requirePartnerPortal();
   const locale = localeFrom(form);
   if (!process.env.DATABASE_URL) return { error: "service_unavailable" };
   const account = await currentAccount();
@@ -189,6 +196,7 @@ export async function submitPartner(
 }
 
 export async function logoutPartner(form: FormData) {
+  requirePartnerPortal();
   const locale = localeFrom(form);
   await signOut();
   redirect(`/${locale}/partner-login`);

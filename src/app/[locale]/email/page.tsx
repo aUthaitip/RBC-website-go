@@ -12,6 +12,8 @@ export default async function CustomerEmailPage({
   const { locale } = await params;
   const { mode, error, next } = await searchParams;
   const returnTo =
+    next?.startsWith(`/${locale}/activities?`) ||
+    next?.startsWith(`/${locale}/travel?`) ||
     next?.startsWith(`/${locale}/listing/`) ||
     next?.startsWith(`/${locale}/account/`) ||
     next?.startsWith(`/${locale}/messages/`) ||

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
@@ -42,13 +43,13 @@ export function StaffLoginForm({
         <div className="flex items-center gap-3">
           <ShieldCheck className="size-8 text-primary" aria-hidden="true" />
           <span className="text-sm font-bold tracking-widest text-primary">
-            RBC GO TEAM
+            <BrandLogo className="w-24" /> TEAM
           </span>
         </div>
         <div>
           <h1 className="text-3xl font-bold">{t("Staff sign in")}</h1>
           <p className="mt-2 text-muted-foreground">
-            {t("Review partner applications, vehicle listings and operations.")}
+            {t("Manage RBC GO services, reservations and payments.")}
           </p>
         </div>
         <form action={action} className="flex flex-col gap-5">

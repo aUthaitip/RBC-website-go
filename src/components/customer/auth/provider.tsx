@@ -67,8 +67,11 @@ export function CustomerAuthProvider({
       !ready ||
       serverAccount ||
       loginPromptChecked.current ||
+      /^\/(th|en|zh)(?:\/travel)?\/?$/.test(pathname) ||
       accountAreaForPath(pathname) !== "customer" ||
-      /^\/(th|en|zh)\/(email|account-access)(\/|$)/.test(pathname)
+      /^\/(th|en|zh)\/(email|account-access|travel-preview|activities)(\/|$)/.test(
+        pathname,
+      )
     )
       return;
     // Delay the invitation until the first screen has settled. Cancel it when

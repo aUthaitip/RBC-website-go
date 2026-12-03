@@ -1,12 +1,14 @@
 "use client";
 import { useRBC } from "@/components/rbc/provider";
 import { useActionState } from "react";
+import { PhotoPicker } from "@/components/operations/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   submitListing,
   type ListingFormResult,
 } from "@/app/[locale]/partner/overview/actions";
+import { submitListing as publishListing } from "@/app/[locale]/operations/listings/publish";
 import type { PartnerListing } from "@/lib/server/listings";
 const initial: ListingFormResult = { error: "" };
 const errors: Record<string, string> = {
@@ -26,12 +28,19 @@ const errors: Record<string, string> = {
 export function ListingForm({
   locale,
   listing,
+  admin = false,
+  initialCategory,
 }: {
+  admin?: boolean;
+  initialCategory?: string;
   locale: string;
   listing?: PartnerListing;
 }) {
   const { t } = useRBC();
-  const [state, action, pending] = useActionState(submitListing, initial);
+  const [state, action, pending] = useActionState(
+    admin ? publishListing : submitListing,
+    initial,
+  );
   return (
     <form
       action={action}
@@ -42,19 +51,21 @@ export function ListingForm({
       <h2 className="text-xl font-bold">
         {listing ? t("Edit vehicle listing") : t("Add a vehicle")}
       </h2>
-      <p className="text-sm text-muted-foreground">
-        {listing
-          ? t(
-              "Update the requested details and resubmit this listing for review.",
-            )
-          : t("New listings are reviewed before publication.")}
-      </p>
+      {!admin && (
+        <p className="text-sm text-muted-foreground">
+          {listing
+            ? t(
+                "Update the requested details and resubmit this listing for review.",
+              )
+            : t("New listings are reviewed before publication.")}
+        </p>
+      )}
       <label className="block text-sm font-semibold">
         {t("Category")}
         <select
           name="category"
           required
-          defaultValue={listing?.category ?? ""}
+          defaultValue={listing?.category ?? initialCategory ?? ""}
           className="mt-2 h-10 w-full rounded-lg border bg-background px-3"
         >
           <option value="" disabled>
@@ -142,14 +153,7 @@ export function ListingForm({
       </div>
       <label className="block text-sm font-semibold">
         {t("Vehicle images")}
-        <Input
-          name="images"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          required={!listing}
-          className="mt-2 h-auto py-3"
-        />
+        <PhotoPicker locale={locale} name="images" multiple required={!listing} />
         <span className="mt-2 block text-xs font-normal text-muted-foreground">
           {listing
             ? t(
@@ -160,16 +164,17 @@ export function ListingForm({
       </label>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
-          {errors[state.error] ??
-            t("Unable to submit the listing. Please try again.")}
+          {t(errors[state.error] ?? "Unable to submit the listing. Please try again.")}
         </p>
       )}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
         {pending
           ? t("Sending...")
-          : listing
-            ? t("Resubmit for review")
-            : t("Submit listing for review")}
+          : admin
+            ? t("Publish listing")
+            : listing
+              ? t("Resubmit for review")
+              : t("Submit listing for review")}
       </Button>
     </form>
   );

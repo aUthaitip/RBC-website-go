@@ -49,7 +49,9 @@ export async function submitCustomerEmail(
   }
   const next = String(form.get("next") ?? "");
   redirect(
-    next.startsWith(`/${locale}/listing/`) ||
+    next.startsWith(`/${locale}/activities?`) ||
+    next.startsWith(`/${locale}/travel?`) ||
+      next.startsWith(`/${locale}/listing/`) ||
       next.startsWith(`/${locale}/account/`) ||
       next.startsWith(`/${locale}/messages/`) ||
       next.startsWith(`/${locale}/partner-bookings`)

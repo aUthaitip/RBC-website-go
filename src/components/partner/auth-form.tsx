@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useRBC } from "@/components/rbc/provider";
 import Link from "next/link";
 import { useActionState } from "react";
@@ -62,7 +63,7 @@ export function PartnerAuthForm({
     <main className="mx-auto max-w-lg px-4 py-10 md:py-16">
       <div className="rounded-3xl border bg-card p-6 shadow-sm md:p-9">
         <p className="text-sm font-bold tracking-widest text-primary">
-          RBC GO PARTNERS
+          <BrandLogo className="w-24" /> PARTNERS
         </p>
         <h1 className="mt-3 text-3xl font-bold text-foreground">
           {verifyingEmail

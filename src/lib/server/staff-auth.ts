@@ -7,7 +7,7 @@ export async function staffMembership(accountId: string) {
   const sql = getDb();
   const [staff] = await sql<{ role: StaffRole }[]>`
     select role from rbc_go.staff_members where account_id = ${accountId}
-      and role in ('admin', 'reviewer', 'support')
+      and role = 'admin'
   `;
   return staff ?? null;
 }

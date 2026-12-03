@@ -4,11 +4,11 @@ import "@fontsource-variable/noto-sans-thai";
 import "./globals.css";
 export const metadata: Metadata = {
   title: {
-    default: "RBC GO · Your journey. By road, sea, or sky.",
+    default: "RBC GO · Flights, stays & private trips",
     template: "%s · RBC GO",
   },
   description:
-    "ค้นหาและส่งคำขอจองรถ เรือยอชต์ และเครื่องบินส่วนตัวจากพาร์ทเนอร์ RBC GO",
+    "จองเที่ยวบิน EZY Airline ที่พัก และแพ็กเกจเที่ยวบินพร้อมที่พัก เช่ารถ เหมาลำเรือยอชต์ และขอราคาเครื่องบินส่วนตัวกับ RBC GO",
   robots: {
     index: process.env.ENABLE_PUBLIC_INDEXING === "true",
     follow: process.env.ENABLE_PUBLIC_INDEXING === "true",

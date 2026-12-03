@@ -100,7 +100,7 @@ export function AccountMenu({
               className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors focus:bg-accent hover:bg-accent"
             >
               <LogOut className="size-4 text-muted-foreground" />
-              {t("Sign out of both areas")}
+              {t("Sign out")}
             </DropdownMenu.Item>
           </DropdownMenu.Group>
         </DropdownMenu.Content>

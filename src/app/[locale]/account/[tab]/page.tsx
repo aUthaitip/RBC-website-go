@@ -1,3 +1,7 @@
+import { DisplayPrice } from "@/components/customer/display-price";
+import { JetRequests } from "@/components/booking/jet-requests";
+import { jetRequests } from "@/lib/server/jet-requests";
+import { travelBookings } from "@/lib/server/travel-inventory";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import CustomerAccount from "@/components/customer/account";
@@ -18,6 +22,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { currentAccount } from "@/lib/server/auth";
+import { riverTickets } from "@/lib/server/river-tickets";
 import { listCustomerPartnerBookings } from "@/lib/server/partner-bookings";
 import {
   listCustomerPayments,
@@ -84,7 +89,13 @@ export default async function AccountTabPage({
       (booking.status === "completed" &&
         !reviews.some((review) => review.booking_id === booking.id)),
   );
+  const trips = tab === "bookings" ? await travelBookings(account.id) : [];
+  const jets = tab === "bookings" ? await jetRequests(account.id) : [];
+  const river = tab === "bookings" ? await riverTickets(account.id) : [];
   const empty =
+    !river.length &&
+    !jets.length &&
+    !trips.length &&
     !visibleBookings.length &&
     !payments.length &&
     !saved.length &&
@@ -97,6 +108,63 @@ export default async function AccountTabPage({
         description="Your account activity is saved securely and available across devices."
       />
       <div className="flex flex-col gap-5">
+        {river.map((ticket) => (
+          <Card
+            key={ticket.id}
+            id={`river-${ticket.id}`}
+            className="scroll-mt-32"
+          >
+            <CardHeader>
+              <CardTitle>{ticket.title}</CardTitle>
+              <CardDescription>
+                {ticket.departure} (GMT+7) · {ticket.pier}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p>
+                {ticket.quantity}{" "}
+                {locale === "th"
+                  ? "ใบ"
+                  : locale === "zh"
+                    ? "张船票"
+                    : "tickets"}{" "}
+                · {money(ticket.total_satang)} {ticket.children > 0 && `(${locale === "th" ? "เด็ก" : locale === "zh" ? "儿童" : "Children"} ${ticket.children})`}
+              </p>
+              <p>
+                {ticket.collected_at
+                  ? t("Paid")
+                  : locale === "th"
+                    ? "ชำระที่ท่าเรือ"
+                    : locale === "zh"
+                      ? "码头付款"
+                      : "Pay at the pier"}
+              </p>
+              <p>{ticket.instructions}</p>
+              <p className="break-all text-sm">RBC GO · {ticket.id}</p>
+            </CardContent>
+          </Card>
+        ))}
+        {jets.length > 0 && (
+          <JetRequests items={jets} customer={account.id} locale={locale} />
+        )}
+        {trips.map((trip) => (
+          <Card key={trip.id}>
+            <CardHeader>
+              <CardTitle>
+                {[trip.flight, trip.hotel].filter(Boolean).join(" + ")}
+              </CardTitle>
+              <CardDescription>
+                {trip.destination} · {trip.start}
+                {trip.finish && " — " + trip.finish}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {t("Confirmed")} · <DisplayPrice satang={trip.total_satang} />
+              <br />
+              {trip.id}
+            </CardContent>
+          </Card>
+        ))}
         {empty && (
           <Card>
             <CardHeader>
@@ -107,9 +175,7 @@ export default async function AccountTabPage({
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline">
-                <Link href={`/${locale}/search/boats`}>
-                  {t("Start exploring")}
-                </Link>
+                <Link href={`/${locale}`}>{t("Start exploring")}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -119,7 +185,7 @@ export default async function AccountTabPage({
             <CardHeader>
               <CardTitle>{booking.title}</CardTitle>
               <CardDescription>
-                {booking.business_name} · {date(booking.starts_at)}
+                RBC GO · {date(booking.starts_at)}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -128,7 +194,9 @@ export default async function AccountTabPage({
                   {bookingStatusLabel(locale, booking.status)}
                 </Badge>
                 {Number(booking.total_satang) > 0 && (
-                  <strong>{money(booking.total_satang)}</strong>
+                  <strong>
+                    <DisplayPrice satang={booking.total_satang} />
+                  </strong>
                 )}
               </div>
               {tab === "reviews" ? (

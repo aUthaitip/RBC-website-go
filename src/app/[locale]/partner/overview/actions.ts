@@ -1,4 +1,5 @@
 "use server";
+import { requirePartnerPortal } from "@/lib/server/partner-portal";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -15,6 +16,7 @@ export async function submitListing(
   _previous: ListingFormResult,
   form: FormData,
 ): Promise<ListingFormResult> {
+  requirePartnerPortal();
   const locale =
     form.get("locale") === "en"
       ? "en"

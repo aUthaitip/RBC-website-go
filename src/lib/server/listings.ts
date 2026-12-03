@@ -99,6 +99,7 @@ export async function getPartnerListings(accountId: string) {
 export async function createPartnerListing(
   accountId: string,
   input: ListingInput,
+  adminPublish = false,
 ) {
   if (!["boats", "motorcycles", "cars", "jets"].includes(input.category))
     throw new ListingError("invalid_category");
@@ -126,7 +127,15 @@ export async function createPartnerListing(
   const images = input.images.map(verifyImage);
   const sql = getDb();
   return sql.begin(async (tx) => {
-    const [member] = await tx<{ partner_id: string }[]>`
+    const [member] = adminPublish
+      ? await tx<{ partner_id: string }[]>`
+          insert into rbc_go.partners (owner_account_id, business_name)
+          select account_id, 'RBC GO' from rbc_go.staff_members
+          where account_id = ${accountId} and role = 'admin'
+          on conflict ((true)) where application_id is null
+          do update set business_name = excluded.business_name
+          returning id as partner_id`
+      : await tx<{ partner_id: string }[]>`
       select members.partner_id from rbc_go.partner_members members
       join rbc_go.partners partners on partners.id = members.partner_id
       where members.account_id = ${accountId} and partners.status = 'active'
@@ -139,7 +148,7 @@ export async function createPartnerListing(
          base_price_satang, deposit_satang, status)
       values
         (${member.partner_id}, ${input.category}, ${title}, ${description}, ${location},
-         ${capacity}, ${price}, ${deposit}, 'submitted')
+         ${capacity}, ${price}, ${deposit}, ${adminPublish ? "approved" : "submitted"})
       returning id
     `;
     for (const [position, image] of images.entries()) {
@@ -159,6 +168,7 @@ export async function resubmitPartnerListing(
   accountId: string,
   listingId: string,
   input: ListingInput,
+  adminPublish = false,
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(listingId))
     throw new ListingError("invalid_listing");
@@ -186,7 +196,13 @@ export async function resubmitPartnerListing(
   const images = input.images.map(verifyImage);
   const sql = getDb();
   return sql.begin(async (tx) => {
-    const [listing] = await tx<{ id: string }[]>`
+    const [listing] = adminPublish
+      ? await tx<{ id: string }[]>`
+          select l.id from rbc_go.listings l join rbc_go.partners p on p.id = l.partner_id
+          where l.id = ${listingId} and p.status = 'active'
+          and exists(select 1 from rbc_go.staff_members where account_id = ${accountId} and role = 'admin')
+          for update of l`
+      : await tx<{ id: string }[]>`
       select listings.id from rbc_go.listings listings
       join rbc_go.partners partners on partners.id = listings.partner_id
       join rbc_go.partner_members members on members.partner_id = partners.id
@@ -207,7 +223,7 @@ export async function resubmitPartnerListing(
       update rbc_go.listings set category = ${input.category}, title = ${title},
         description = ${description}, location_text = ${location}, capacity = ${capacity},
         base_price_satang = ${price}, deposit_satang = ${deposit},
-        status = 'submitted', feedback = null, updated_at = now()
+        status = ${adminPublish ? "approved" : "submitted"}, feedback = null, updated_at = now()
       where id = ${listingId}
     `;
     if (images.length) {

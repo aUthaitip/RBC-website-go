@@ -50,7 +50,8 @@ export function RBCProvider({
     document.documentElement.lang = locale;
   }, [locale]);
   const href = useCallback(
-    (path = "") => `/${locale}${path ? "/" + path.replace(/^\//, "") : ""}`,
+    (path = "") =>
+      `/${locale}${path.startsWith("?") || path.startsWith("#") ? path : path ? "/" + path.replace(/^\//, "") : ""}`,
     [locale],
   );
   const value: ContextValue = {
@@ -60,7 +61,7 @@ export function RBCProvider({
     storageError,
     locale,
     t: (s) => translate(locale, s),
-    amount: (n) => money(n, state.currency),
+    amount: (n) => money(n, state.currency, locale),
     date: (d) => formatDate(locale, d),
     href,
     go: (path) => router.push(href(path)),

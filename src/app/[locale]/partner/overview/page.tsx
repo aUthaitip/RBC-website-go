@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/layout/brand-logo";
 import {
   WalletCards,
   CalendarDays,
@@ -42,7 +43,7 @@ export default async function PartnerOverview({
     <main className="business-theme partner-page mx-auto max-w-7xl px-4 py-8 md:px-8 md:py-10">
       <header className="partner-hero">
         <p className="text-sm font-bold tracking-widest text-primary">
-          RBC GO PARTNERS
+          <BrandLogo className="w-24" /> PARTNERS
         </p>
         <h1 className="mt-2 text-3xl font-bold">{partner.business_name}</h1>
         <p className="mt-2 text-muted-foreground">

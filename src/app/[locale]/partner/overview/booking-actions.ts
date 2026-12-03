@@ -1,4 +1,5 @@
 "use server";
+import { requirePartnerPortal } from "@/lib/server/partner-portal";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,6 +11,7 @@ import {
 } from "@/lib/server/partner-bookings";
 
 export async function respondToBooking(form: FormData) {
+  requirePartnerPortal();
   const locale =
     form.get("locale") === "en"
       ? "en"

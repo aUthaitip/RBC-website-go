@@ -120,17 +120,6 @@ export function CustomerEmailForm({
           {t(registering ? "Sign In" : "Create an account")}
         </Link>
       </p>
-      <div className="mt-6 rounded-xl bg-muted p-4 text-center text-sm">
-        <p className="text-muted-foreground">
-          {t("Want to list your vehicles?")}
-        </p>
-        <Link
-          href={`/${locale}/partner-login`}
-          className="font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          {t("Partner sign in")}
-        </Link>
-      </div>
     </main>
   );
 }

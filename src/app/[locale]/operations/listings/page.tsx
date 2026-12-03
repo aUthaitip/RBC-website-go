@@ -1,159 +1,114 @@
-import { createTranslator } from "@/lib/i18n";
-import Image from "next/image";
-import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { CarFront, ChevronDown, Plus } from "lucide-react";
+import { notFound } from "next/navigation";
 import { currentStaff } from "@/lib/server/staff-auth";
-import { staffLoginPath } from "@/lib/staff-navigation";
 import { getDb } from "@/lib/server/db";
-import { reviewSubmittedListing } from "./actions";
-type ListingRow = {
-  id: string;
-  title: string;
-  category: string;
-  description: string;
-  location_text: string;
-  capacity: number;
-  base_price_satang: string;
-  deposit_satang: string;
-  business_name: string;
-};
-export default async function ListingReviews({
+import type { PartnerListing } from "@/lib/server/listings";
+import { ListingForm } from "@/components/partner/listing-form";
+import { createTranslator } from "@/lib/i18n";
+
+export default async function ListingsPage({
   params,
   searchParams,
 }: {
-  params: Promise<{
-    locale: string;
-  }>;
-  searchParams: Promise<{
-    error?: string;
-  }>;
+  searchParams: Promise<{ category?: string; add?: string }>;
+  params: Promise<{ locale: string }>;
 }) {
-  const t = createTranslator((await params).locale);
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") notFound();
   const { locale } = await params;
-  const { error } = await searchParams;
-  if (!process.env.DATABASE_URL) notFound();
-  const account = await currentStaff();
-  if (!account) redirect(staffLoginPath(locale));
-  const sql = getDb();
-  if (account.role !== "admin" && account.role !== "reviewer") notFound();
-  const listings = await sql<ListingRow[]>`
-    select listings.id, listings.title, listings.category, listings.description,
-      listings.location_text, listings.capacity, listings.base_price_satang,
-      listings.deposit_satang, partners.business_name
-    from rbc_go.listings listings
-    join rbc_go.partners partners on partners.id = listings.partner_id
-    where listings.status = 'submitted'
-    order by listings.created_at asc
-  `;
-  const images = await sql<
-    {
-      listing_id: string;
-      id: string;
-    }[]
-  >`
-    select images.listing_id, images.id from rbc_go.listing_images images
-    join rbc_go.listings listings on listings.id = images.listing_id
-    where listings.status = 'submitted'
-    order by images.position asc
-  `;
+  const t = createTranslator(locale);
+  const { category: selected, add } = await searchParams;
+  const category =
+    selected === "cars" || selected === "boats" ? selected : null;
+  const listings = await getDb()<PartnerListing[]>`
+    select l.id,l.title,l.category,l.description,l.location_text,l.capacity,
+      l.base_price_satang::text,l.deposit_satang::text,l.status,l.feedback,l.created_at
+    from rbc_go.listings l join rbc_go.partners p on p.id=l.partner_id
+    where p.status='active' and (${category}::text is null or l.category=${category}) order by l.created_at desc`;
+  const path = `/${locale}/operations/listings`;
+  const query = category ? `?category=${category}` : "";
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 md:py-14">
-      <p className="text-sm font-bold tracking-widest text-primary">
-        RBC GO OPERATIONS
-      </p>
-      <h1 className="mt-2 text-3xl font-bold">
-        {t("Review vehicle listings")}
-      </h1>
-      <p className="mt-5 text-muted-foreground">
-        {listings.length} {t("awaiting review")}
-      </p>
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-2xl bg-destructive/10 p-4 text-destructive"
-        >
-          {t("Please check your details and try again.")}
-        </p>
-      )}
-      <div className="mt-7 space-y-5">
-        {listings.map((listing) => (
-          <section
-            key={listing.id}
-            className="rounded-3xl border bg-card p-6 shadow-sm"
+    <main className="ops-page">
+      <header
+        className={`ops-hero ${category === "boats" ? "ops-yachts" : "ops-cars"}`}
+      >
+        <h1>
+          {t(
+            category
+              ? category === "cars"
+                ? "Cars"
+                : "Boats and yachts"
+              : "Vehicle listings",
+          )}
+        </h1>
+        <p>{t("Manage vehicle details, photos and starting prices.")}</p>
+      </header>
+      <section className="ops-panel">
+        <div className="ops-toolbar">
+          <h2>
+            {t("Vehicle inventory")} <small>{listings.length}</small>
+          </h2>
+          <Link
+            className="staff-action"
+            href={
+              add
+                ? path + query
+                : path + query + (query ? "&" : "?") + "add=1#vehicle-form"
+            }
           >
-            <h2 className="text-xl font-bold">{listing.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {listing.business_name} · {listing.category} ·{" "}
-              {listing.location_text}
-            </p>
-            <p className="mt-3 text-sm">{listing.description}</p>
-            <p className="mt-2 text-sm">
-              {t("Passengers")}
-              {listing.capacity}
-              {t("guests \u00B7 Price \u0E3F")}
-              {(Number(listing.base_price_satang) / 100).toLocaleString(
-                "th-TH",
-              )}{" "}
-              {t("\u00B7 Deposit \u0E3F")}
-              {(Number(listing.deposit_satang) / 100).toLocaleString("th-TH")}
-            </p>
-            <div className="mt-4 flex gap-2 overflow-x-auto">
-              {images
-                .filter((image) => image.listing_id === listing.id)
-                .map((image) => (
-                  <Image
-                    key={image.id}
-                    src={`/api/listing-images/${image.id}`}
-                    alt={listing.title}
-                    width={220}
-                    height={150}
-                    unoptimized
-                    className="h-36 w-52 shrink-0 rounded-xl object-cover"
-                  />
-                ))}
-            </div>
-            <form
-              action={reviewSubmittedListing}
-              className="mt-5 space-y-3 border-t pt-5"
+            {!add && <Plus size={16} />}
+            {t(add ? "Close form" : "Add a vehicle")}
+          </Link>
+        </div>
+        <nav className="ops-tabs" aria-label={t("Category")}>
+          {[
+            [null, "All vehicles"],
+            ["cars", "Cars"],
+            ["boats", "Boats and yachts"],
+          ].map(([value, label]) => (
+            <Link
+              key={label}
+              aria-current={value === category ? "page" : undefined}
+              href={path + (value ? "?category=" + value : "")}
             >
-              <input type="hidden" name="locale" value={locale} />
-              <input type="hidden" name="listingId" value={listing.id} />
-              <label className="block text-sm font-semibold">
-                {t("Feedback for the partner")}
-                <textarea
-                  name="feedback"
-                  rows={3}
-                  maxLength={2000}
-                  className="mt-2 w-full rounded-xl border bg-background p-3 text-sm"
-                  placeholder={t("Explain the changes required.")}
-                />
-              </label>
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  name="decision"
-                  value="approved"
-                  className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                >
-                  {t("Approve listing")}
-                </button>
-                <button
-                  type="submit"
-                  name="decision"
-                  value="changes_requested"
-                  className="rounded-xl border px-4 py-2 text-sm font-semibold"
-                >
-                  {t("Request changes")}
-                </button>
-              </div>
-            </form>
-          </section>
-        ))}
-        {listings.length === 0 && (
-          <p className="rounded-3xl border bg-card p-8 text-center text-muted-foreground">
-            {t("No listings awaiting review")}
-          </p>
+              {t(label!)}
+            </Link>
+          ))}
+        </nav>
+        {add === "1" && (
+          <div id="vehicle-form">
+            <ListingForm
+              locale={locale}
+              initialCategory={category ?? undefined}
+              admin
+            />
+          </div>
         )}
-      </div>
+        {!listings.length && !add && (
+          <div className="ops-empty">
+            <CarFront size={30} aria-hidden="true" />
+            <strong>{t("No vehicles listed yet")}</strong>
+            <p>
+              {t("Add a vehicle with its photos, capacity and starting price.")}
+            </p>
+          </div>
+        )}
+        {listings.map((listing) => (
+          <details key={listing.id} className="ops-item">
+            <summary>
+              <div>
+                <strong>{listing.title}</strong>
+                <span>
+                  {listing.location_text} · {t(listing.status)}
+                </span>
+              </div>
+              <ChevronDown size={18} />
+            </summary>
+            <ListingForm locale={locale} listing={listing} admin />
+          </details>
+        ))}
+      </section>
     </main>
   );
 }

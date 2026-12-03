@@ -1,136 +1,84 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { currentStaff } from "@/lib/server/staff-auth";
-import { staffLoginPath } from "@/lib/staff-navigation";
-import {
-  commissionPolicy,
-  partnerCounts,
-  staffFinancials,
-} from "@/lib/server/business-finance";
-import {
-  FinanceMetrics,
-  FinanceFilters,
-  FinanceModeNotice,
-  FinanceEmpty,
-  CommissionPanel,
-  FinancialBookings,
-} from "@/components/operations/finance-ui";
-import { FinanceRefresh } from "@/components/operations/finance-controls";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableHead,
-  TableRow,
-  TableBody,
-  TableCell,
-} from "@/components/ui/table";
-import { createTranslator } from "@/lib/i18n";
-import { formatBaht } from "@/lib/finance";
-export default async function BusinessOverview({
+import { ArrowRight } from "lucide-react";
+import { services } from "@/lib/service-menu";
+
+const tasks = {
+  bundle: [
+    "Set flight and stay package rates",
+    "จัดเที่ยวบินและตั้งราคาที่พักสำหรับแพ็กเกจ",
+    "设置机票与住宿套餐价格",
+  ],
+  hotel: [
+    "Publish rooms, dates and stay rates",
+    "ลงห้องพัก วันเข้าพัก และราคา",
+    "发布房型、日期和房价",
+  ],
+  flight: [
+    "Publish departures, seats and fares",
+    "ลงรอบบิน จำนวนที่นั่ง และค่าโดยสาร",
+    "发布航班、座位和票价",
+  ],
+  activities: [
+    "Manage Chao Phraya departures and tickets",
+    "จัดรอบเรือเจ้าพระยา ราคาตั๋ว และการรับชำระ",
+    "管理湄南河班次、船票与收款",
+  ],
+  car: [
+    "Publish rental cars and starting prices",
+    "จัดการรายการรถเช่าและราคาเริ่มต้น",
+    "管理租车及起价",
+  ],
+  boat: [
+    "Publish private boats and charter rates",
+    "จัดการเรือเหมาลำและราคาเช่า",
+    "管理包船和租赁价格",
+  ],
+  jet: [
+    "Review charter enquiries and send offers",
+    "ตรวจคำขอเช่าเครื่องบินและส่งใบเสนอราคา",
+    "查看包机需求并报价",
+  ],
+};
+export default async function OperationsOverview({
   params,
-  searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{
-    period?: string;
-    mode?: string;
-    q?: string;
-    page?: string;
-  }>;
 }) {
-  const { locale } = await params,
-    filters = await searchParams,
-    t = createTranslator(locale);
-  const staff = await currentStaff();
-  if (!staff) redirect(staffLoginPath(locale));
-  const [finance, counts, policy] = await Promise.all([
-    staffFinancials(staff.id, filters),
-    partnerCounts(staff.id),
-    commissionPolicy(),
-  ]);
+  const { locale } = await params;
+  const language = locale === "th" ? "th" : locale === "zh" ? "zh" : "en";
+  const index = language === "th" ? 1 : language === "zh" ? 2 : 0;
   return (
-    <div className="business-page">
+    <main className="business-page">
       <header className="business-heading">
-        <div>
-          <h1>{t("Business overview")}</h1>
-          <p>{t("Partners, payments and revenue shares in one place.")}</p>
-        </div>
-        <FinanceFilters
-          locale={locale}
-          period={finance.period}
-          mode={finance.mode}
-          showSearch={false}
-        />
+        <h1>
+          {
+            ["Service management", "จัดการบริการ RBC GO", "RBC GO 服务管理"][
+              index
+            ]
+          }
+        </h1>
       </header>
-      <FinanceModeNotice locale={locale} mode={finance.mode} />
-      <FinanceMetrics
-        locale={locale}
-        summary={finance.summary}
-        partners={counts.total}
-      />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("Revenue by partner")}</CardTitle>
-            <CardDescription>
-              {counts.active} {t("active partners")} · {counts.pending}{" "}
-              {t("awaiting review")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {[
-                    "Company",
-                    "Customer payments",
-                    "Company commission",
-                    "Partner share",
-                  ].map((label) => (
-                    <TableHead key={label}>{t(label)}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {finance.companies.map((company) => (
-                  <TableRow key={company.partner_id}>
-                    <TableCell>
-                      <Link
-                        className="font-medium text-primary"
-                        href={`/${locale}/operations/payments?partnerId=${company.partner_id}&period=${finance.period}&mode=${finance.mode}`}
-                      >
-                        {company.business_name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{formatBaht(company.paid, locale)}</TableCell>
-                    <TableCell>{formatBaht(company.company, locale)}</TableCell>
-                    <TableCell>{formatBaht(company.partner, locale)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {finance.companies.length === 0 && <FinanceEmpty locale={locale} />}
-          </CardContent>
-        </Card>
-        <CommissionPanel
-          locale={locale}
-          bps={policy.commission_bps}
-          admin={staff.role === "admin"}
-        />
-      </div>
-      <FinancialBookings
-        locale={locale}
-        {...finance}
-        admin={staff.role === "admin"}
-      />
-      <FinanceRefresh locale={locale} />
-    </div>
+      <nav
+        aria-label={
+          ["Booking services", "บริการที่เปิดให้จอง", "预订服务"][index]
+        }
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {services.map(({ id, icon: Icon, manage, ...labels }) => (
+          <Link
+            className="staff-service"
+            key={id}
+            href={`/${locale}/operations/${manage}`}
+          >
+            <Icon className="staff-service-icon" aria-hidden="true" />
+            <span>
+              <strong>{labels[language]}</strong>
+              <small>{tasks[id][index]}</small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        ))}
+      </nav>
+    </main>
   );
 }

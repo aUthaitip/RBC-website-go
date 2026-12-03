@@ -31,7 +31,9 @@ export function createBrowserState(initialTraveler?: Traveler) {
               currency:
                 saved.data.currency === "USD"
                   ? ("USD" as const)
-                  : ("THB" as const),
+                  : saved.data.currency === "CNY"
+                    ? ("CNY" as const)
+                    : ("THB" as const),
             }
           : { search: undefined, currency: "THB" as const };
       snapshot = {

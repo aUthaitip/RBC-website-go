@@ -2,6 +2,7 @@ import categoryDefinitions from "./categories.json";
 import { selectedPackages } from "./booking-packages";
 
 export type Locale = "th" | "en" | "zh";
+export type Currency = "THB" | "USD" | "CNY";
 export type Category = "boats" | "motorcycles" | "cars" | "jets";
 export type Vehicle = {
   id: string;
@@ -99,7 +100,7 @@ export type AppState = {
   saved: string[];
   bookings: Booking[];
   quote: Quote | null;
-  currency: "THB" | "USD";
+  currency: Currency;
   partner: {
     business: string;
     email: string;
