@@ -5,6 +5,8 @@ import { getDb } from "../src/lib/server/db";
 import {
   findTravelOffers,
   reserveTrip,
+  validCharterTrip,
+  validTrip,
 } from "../src/lib/server/travel-inventory";
 const database = process.env.RBC_GO_TEST_DATABASE_URL;
 test(
@@ -16,6 +18,7 @@ test(
     const sql = getDb(),
       customer = randomUUID(),
       flight = randomUUID(),
+      unidentifiedFlight = randomUUID(),
       hotel = randomUUID(),
       destination = randomUUID();
     const q = {
@@ -28,10 +31,22 @@ test(
     };
     try {
       await sql`insert into rbc_go.accounts(id,email,display_name) values(${customer},${customer + "@example.test"},'Travel test')`;
-      await sql`insert into rbc_go.travel_inventory(id,kind,title,origin,destination,starts_on,ends_on,capacity,available,price_satang,package_satang) values
- (${flight},'flight','Test flight','Bangkok',${destination},${q.start},${q.start},1,3,10000,10000),
- (${hotel},'hotel','Test room','',${destination},${q.start},${q.end},2,2,20000,17000)`;
+      await sql`insert into rbc_go.travel_inventory(id,airline,kind,title,origin,destination,starts_on,ends_on,capacity,available,price_satang,package_satang) values
+ (${flight},'EZY Airlines','flight','Test flight','Bangkok',${destination},${q.start},${q.start},1,3,10000,10000),
+ (${unidentifiedFlight},null,'flight','Unverified flight','Bangkok',${destination},${q.start},${q.start},1,3,10000,10000),
+ (${hotel},null,'hotel','Test room','',${destination},${q.start},${q.end},2,2,20000,17000)`;
       assert.equal((await findTravelOffers(q)).length, 2);
+      assert.equal(
+        await reserveTrip(
+          customer,
+          randomUUID(),
+          q,
+          unidentifiedFlight,
+          hotel,
+          64000,
+        ),
+        false,
+      );
       assert.equal(
         await reserveTrip(customer, randomUUID(), q, flight, hotel, 1),
         false,
@@ -60,9 +75,29 @@ test(
       assert.equal(booking.separate_satang, 70000);
     } finally {
       await sql`delete from rbc_go.travel_reservations where customer_id=${customer}`;
-      await sql`delete from rbc_go.travel_inventory where id in (${flight},${hotel})`;
+      await sql`delete from rbc_go.travel_inventory where id in (${flight},${hotel},${unidentifiedFlight})`;
       await sql`delete from rbc_go.accounts where id=${customer}`;
       await sql.end();
     }
   },
 );
+
+test("boat charters can return to the same pier and stay outside inventory booking", () => {
+  const trip = {
+    service: "boat",
+    from: "Patong",
+    to: "Patong",
+    start: "2099-06-20",
+    end: "",
+    guests: 8,
+  };
+  assert.equal(validCharterTrip(trip), true);
+  assert.equal(validTrip(trip), false);
+  assert.equal(validCharterTrip({ ...trip, guests: 0 }), false);
+  assert.equal(validCharterTrip({ ...trip, start: "2099-02-30" }), false);
+  assert.equal(validCharterTrip({ ...trip, service: "jet" }), false);
+  assert.equal(
+    validCharterTrip({ ...trip, service: "jet", to: "Phuket" }),
+    true,
+  );
+});

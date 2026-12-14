@@ -70,9 +70,9 @@ export async function reserveRiverTickets(
   });
 }
 
-export async function riverTickets(customer?: string) {
+export async function riverTickets(customer?: string, ticketId?: string) {
   return getDb()`select t.id,t.quantity,t.children,t.total_satang,t.collected_at,d.title,d.pier,
     to_char(d.departs_at at time zone 'Asia/Bangkok','YYYY-MM-DD HH24:MI') as departure,d.instructions
     from rbc_go.river_tickets t join rbc_go.river_departures d on d.id=t.departure_id
-    where (${customer ?? null}::uuid is null or t.customer_id=${customer ?? null}::uuid) order by t.booked_at desc`;
+    where (${customer ?? null}::uuid is null or t.customer_id=${customer ?? null}::uuid) and (${ticketId ?? null}::uuid is null or t.id=${ticketId ?? null}::uuid) order by t.booked_at desc`;
 }

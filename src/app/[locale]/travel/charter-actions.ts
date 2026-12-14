@@ -2,10 +2,10 @@
 import { getDb } from "@/lib/server/db";
 import { currentAccount } from "@/lib/server/auth";
 import { currentStaff } from "@/lib/server/staff-auth";
-import { validTrip } from "@/lib/server/travel-inventory";
+import { validCharterTrip } from "@/lib/server/travel-inventory";
 import { redirect } from "next/navigation";
 
-export async function updateJet(form: FormData) {
+export async function updateCharter(form: FormData) {
   const read = (k: string) => String(form.get(k) ?? "").trim(),
     op = read("operation"),
     id = read("id"),
@@ -16,20 +16,21 @@ export async function updateJet(form: FormData) {
   const sql = getDb(),
     revision = Number(read("revision"));
   if (op === "request") {
-    const from = read("from"),
+    const service = read("service"),
+      from = read("from"),
       to = read("to"),
       start = read("start"),
       guests = Number(read("guests")),
       contact = read("contact"),
       details = read("details");
     if (
-      !validTrip({ service: "flight", from, to, start, end: "", guests }) ||
+      !validCharterTrip({ service, from, to, start, end: "", guests }) ||
       !/^\S+@\S+\.\S+$/.test(contact) ||
       contact.length > 254 ||
       details.length > 1000
     )
       throw new Error("Check your route or contact details");
-    await sql`insert into rbc_go.jet_requests(id,customer_id,origin,destination,departure,guests,contact,details) values(${id},${customer.id},${from},${to},${start},${guests},${contact},${details}) on conflict(id) do nothing`;
+    await sql`insert into rbc_go.jet_requests(id,customer_id,service,origin,destination,departure,guests,contact,details) values(${id},${customer.id},${service},${from},${to},${start},${guests},${contact},${details}) on conflict(id) do nothing`;
   } else if (op === "offer") {
     if (!(await currentStaff())) throw new Error("Staff access required");
     const offer = read("offer"),
@@ -41,8 +42,11 @@ export async function updateJet(form: FormData) {
       price <= 0
     )
       throw new Error("Check the offer");
-    await sql`update rbc_go.jet_requests set offer=${offer},price_satang=${price},status='offered',revision=revision+1 where id=${id} and status='requested' and revision=${revision}`;
-    redirect(`/${locale}/operations/travel`);
+    const [updated] =
+      await sql`update rbc_go.jet_requests set offer=${offer},price_satang=${price},status='offered',revision=revision+1 where id=${id} and status='requested' and revision=${revision} returning service`;
+    redirect(
+      `/${locale}/operations/travel${updated ? "?service=" + updated.service : ""}`,
+    );
   } else if (op === "accept" || op === "revise") {
     const note = read("details");
     if (op === "revise" && (!note || note.length > 1000))

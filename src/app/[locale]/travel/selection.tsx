@@ -1,4 +1,5 @@
 "use client";
+import { PlaneTakeoff } from "lucide-react";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { tripPrice, type TravelQuery, type TravelOffer } from "@/lib/travel";
@@ -45,10 +46,15 @@ export function TravelSelection({
     return (
       <section role="status" className="rounded-xl border p-6">
         <h2 className="text-2xl font-bold">
-          {l("Reservation confirmed", "ยืนยันการจองแล้ว")}
+          {flightId
+            ? l(
+                "RBC GO seat allotment reserved",
+                "จองโควตาที่นั่งกับ RBC GO แล้ว",
+              )
+            : l("Reservation confirmed", "ยืนยันการจองแล้ว")}
         </h2>
         <p className="my-3">
-          {l("Booking reference", "รหัสการจอง")} · {requestId}
+          {l("RBC GO booking reference", "รหัสการจอง RBC GO")} · {requestId}
         </p>
         <Link className="underline" href={href("account/bookings")}>
           {l("My bookings", "การจองของฉัน")}
@@ -83,8 +89,8 @@ export function TravelSelection({
               <legend className="mb-3 text-xl font-semibold">
                 {kind === "flight"
                   ? l(
-                      "Select your EZY Airline flight",
-                      "เลือกเที่ยวบิน EZY Airline",
+                      "Select your EZY Airlines flight",
+                      "เลือกเที่ยวบิน EZY Airlines",
                     )
                   : l("Select your stay and room", "เลือกที่พักและห้องพัก")}
               </legend>
@@ -102,14 +108,34 @@ export function TravelSelection({
                       setError(false);
                     }}
                   />
-                  <span>
-                    <strong>{o.title}</strong>
-                    <br />
-                    {money(Number(o.price_satang))} ·{" "}
-                    {kind === "flight"
-                      ? l("per seat", "ต่อที่นั่ง")
-                      : l("per room for the stay", "ต่อห้องตลอดการเข้าพัก")}
-                  </span>
+                  {kind === "flight" ? (
+                    <>
+                      <PlaneTakeoff
+                        aria-hidden="true"
+                        className="shrink-0 text-[#006864]"
+                        size={21}
+                      />
+                      <span className="grid min-w-0 gap-1">
+                        <strong className="break-words">{o.title}</strong>
+                        <small>
+                          {o.origin} → {o.destination}
+                        </small>
+                      </span>
+                      <span className="ml-auto shrink-0 text-right">
+                        <strong className="block text-lg text-[#005d58]">
+                          {money(Number(o.price_satang))}
+                        </strong>
+                        <small>{l("per seat", "ต่อที่นั่ง")}</small>
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      <strong>{o.title}</strong>
+                      <br />
+                      {money(Number(o.price_satang))} ·{" "}
+                      {l("per room for the stay", "ต่อห้องตลอดการเข้าพัก")}
+                    </span>
+                  )}
                 </label>
               ))}
             </fieldset>

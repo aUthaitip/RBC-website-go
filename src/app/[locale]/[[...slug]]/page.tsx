@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ...(!slug.length &&
       locale === "en" && {
         description:
-          "Plan your trip to Thailand with EZY Airline flights, stays, car rentals, yacht charters and private jet quotes from RBC GO.",
+          "Plan your trip to Thailand with EZY Airlines flights, stays, car rentals, yacht charters and private jet quotes from RBC GO.",
       }),
     title: translate(
       locale as Locale,

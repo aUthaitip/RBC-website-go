@@ -1,30 +1,40 @@
 import { getDb } from "./db";
 
 import { tripPrice, type TravelOffer, type TravelQuery } from "../travel";
-export function validTrip(q: TravelQuery) {
+function validRoute(q: TravelQuery, charter: boolean) {
   const date = (s: string) =>
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&
     !Number.isNaN(Date.parse(s)) &&
     new Date(s).toISOString().slice(0, 10) === s;
   return (
-    ["flight", "hotel", "bundle"].includes(q.service) &&
     !!q.to &&
     q.to.length <= 80 &&
     (q.service === "hotel" ||
       (!!q.from &&
         q.from.length <= 80 &&
-        q.from.toLowerCase() !== q.to.toLowerCase())) &&
+        (q.service === "boat" ||
+          q.from.toLowerCase() !== q.to.toLowerCase()))) &&
     date(q.start) &&
     q.start >=
       new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(
         new Date(),
       ) &&
-    (q.service === "flight" || (date(q.end) && q.end > q.start)) &&
+    (charter || q.service === "flight" || (date(q.end) && q.end > q.start)) &&
     Number.isInteger(q.guests) &&
     q.guests >= 1 &&
     q.guests <= 99
   );
 }
+export function validTrip(q: TravelQuery) {
+  return (
+    ["flight", "hotel", "bundle"].includes(q.service) && validRoute(q, false)
+  );
+}
+
+export function validCharterTrip(q: TravelQuery) {
+  return (q.service === "boat" || q.service === "jet") && validRoute(q, true);
+}
+
 export async function findTravelOffers(q: TravelQuery) {
   if (!process.env.DATABASE_URL || !validTrip(q)) return [];
   const sql = getDb();
@@ -32,7 +42,7 @@ export async function findTravelOffers(q: TravelQuery) {
     TravelOffer[]
   >`select id,kind,title,origin,destination,starts_on::text,ends_on::text,capacity,available,price_satang::text,package_satang::text
     from rbc_go.travel_inventory where starts_on=${q.start}::date and lower(destination)=lower(${q.to}) and available*capacity>=${q.guests}
-    and ((kind='flight' and ${q.service}<>'hotel' and lower(origin)=lower(${q.from}))
+    and ((kind='flight' and airline='EZY Airlines' and ${q.service}<>'hotel' and lower(origin)=lower(${q.from}))
       or (kind='hotel' and ${q.service}<>'flight' and ends_on=nullif(${q.service === "flight" ? "" : q.end},'')::date and (${q.service}<>'bundle' or package_satang<price_satang)))
     order by price_satang::bigint,title,id`;
 }
@@ -68,7 +78,7 @@ export async function reserveTrip(
       );
     const rows = await tx<
       TravelOffer[]
-    >`select id,kind,title,origin,destination,starts_on::text,ends_on::text,capacity,available,price_satang::text,package_satang::text from rbc_go.travel_inventory where id in (nullif(${flightId},'')::uuid,nullif(${hotelId},'')::uuid) order by id for update`;
+    >`select id,kind,title,origin,destination,starts_on::text,ends_on::text,capacity,available,price_satang::text,package_satang::text from rbc_go.travel_inventory where (kind='hotel' or airline='EZY Airlines') and id in (nullif(${flightId},'')::uuid,nullif(${hotelId},'')::uuid) order by id for update`;
     const flight = rows.find((r) => r.id === flightId && r.kind === "flight"),
       hotel = rows.find((r) => r.id === hotelId && r.kind === "hotel");
     const { rooms, separate, total } = tripPrice(flight, hotel, q.guests);
@@ -112,7 +122,7 @@ export async function upcomingOffers() {
   return sql<
     TravelOffer[]
   >`select id,kind,title,origin,destination,starts_on::text,ends_on::text,capacity,available,price_satang::text,package_satang::text from rbc_go.travel_inventory
- where available>0 and starts_on >= (now() at time zone 'Asia/Bangkok')::date order by starts_on,kind,id limit 12`;
+ where (kind='hotel' or airline='EZY Airlines') and available>0 and starts_on >= (now() at time zone 'Asia/Bangkok')::date order by starts_on,kind,id limit 12`;
 }
 
 export async function homePackages() {
@@ -125,7 +135,7 @@ export async function homePackages() {
       f.price_satang+h.package_satang as total
     from rbc_go.travel_inventory f join rbc_go.travel_inventory h
       on f.starts_on=h.starts_on and lower(f.destination)=lower(h.destination)
-    where f.kind='flight' and h.kind='hotel' and f.available>0 and h.available>0
+    where f.kind='flight' and f.airline='EZY Airlines' and h.kind='hotel' and f.available>0 and h.available>0
       and h.package_satang<h.price_satang and f.starts_on>=(now() at time zone 'Asia/Bangkok')::date
     order by f.starts_on,total,f.id,h.id limit 3`;
 }

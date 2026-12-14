@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s · RBC GO",
   },
   description:
-    "จองเที่ยวบิน EZY Airline ที่พัก และแพ็กเกจเที่ยวบินพร้อมที่พัก เช่ารถ เหมาลำเรือยอชต์ และขอราคาเครื่องบินส่วนตัวกับ RBC GO",
+    "จองเที่ยวบิน EZY Airlines ที่พัก และแพ็กเกจเที่ยวบินพร้อมที่พัก เช่ารถ เหมาลำเรือยอชต์ และขอราคาเครื่องบินส่วนตัวกับ RBC GO",
   robots: {
     index: process.env.ENABLE_PUBLIC_INDEXING === "true",
     follow: process.env.ENABLE_PUBLIC_INDEXING === "true",

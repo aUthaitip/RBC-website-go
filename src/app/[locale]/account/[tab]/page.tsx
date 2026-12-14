@@ -1,6 +1,6 @@
 import { DisplayPrice } from "@/components/customer/display-price";
-import { JetRequests } from "@/components/booking/jet-requests";
-import { jetRequests } from "@/lib/server/jet-requests";
+import { CharterRequests } from "@/components/booking/charter-requests";
+import { charterRequests } from "@/lib/server/charter-requests";
 import { travelBookings } from "@/lib/server/travel-inventory";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -90,11 +90,11 @@ export default async function AccountTabPage({
         !reviews.some((review) => review.booking_id === booking.id)),
   );
   const trips = tab === "bookings" ? await travelBookings(account.id) : [];
-  const jets = tab === "bookings" ? await jetRequests(account.id) : [];
+  const charters = tab === "bookings" ? await charterRequests(account.id) : [];
   const river = tab === "bookings" ? await riverTickets(account.id) : [];
   const empty =
     !river.length &&
-    !jets.length &&
+    !charters.length &&
     !trips.length &&
     !visibleBookings.length &&
     !payments.length &&
@@ -144,8 +144,8 @@ export default async function AccountTabPage({
             </CardContent>
           </Card>
         ))}
-        {jets.length > 0 && (
-          <JetRequests items={jets} customer={account.id} locale={locale} />
+        {charters.length > 0 && (
+          <CharterRequests items={charters} customer={account.id} locale={locale} />
         )}
         {trips.map((trip) => (
           <Card key={trip.id}>

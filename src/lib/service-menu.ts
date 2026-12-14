@@ -55,7 +55,7 @@ export const services = [
     en: "Boat charter",
     th: "เหมาลำเรือ",
     zh: "包船",
-    manage: "listings?category=boats",
+    manage: "travel?service=boat",
   },
   {
     id: "jet",

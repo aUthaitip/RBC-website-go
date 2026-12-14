@@ -1,11 +1,12 @@
+import { ezyAirports } from "@/lib/ezy-flights";
 import { createTranslator } from "@/lib/i18n";
 import { services } from "@/lib/service-menu";
 import { StaffSubmit } from "@/components/operations/submit-button";
-import { JetRequests } from "@/components/booking/jet-requests";
+import { CharterRequests } from "@/components/booking/charter-requests";
 import { getDb } from "@/lib/server/db";
 import { currentStaff } from "@/lib/server/staff-auth";
 import { travelBookings } from "@/lib/server/travel-inventory";
-import { publishTravel, quoteRental } from "./actions";
+import { confirmEzyFlight, publishTravel, quoteRental } from "./actions";
 export default async function TravelOperations({
   params,
   searchParams,
@@ -20,16 +21,19 @@ export default async function TravelOperations({
   const { service } = await searchParams;
   const view = services.find(
     (s) =>
-      s.id === service && ["jet", "hotel", "bundle", "flight"].includes(s.id),
+      s.id === service &&
+      ["boat", "jet", "hotel", "bundle", "flight"].includes(s.id),
   );
+  const charterService =
+    view?.id === "jet" || view?.id === "boat" ? view.id : undefined;
   const kindFilter =
     view?.id === "hotel" || view?.id === "flight" ? view.id : null;
   const sql = getDb();
   const [offers, bookings, rentals] = await Promise.all([
-    view?.id === "jet"
+    charterService
       ? []
-      : sql`select kind,title,destination,starts_on::text,available from rbc_go.travel_inventory where (${kindFilter}::text is null or kind=${kindFilter}) order by starts_on desc limit 100`,
-    view?.id === "jet" ? [] : travelBookings(undefined, view?.id),
+      : sql`select id,airline,origin,kind,title,destination,starts_on::text,available from rbc_go.travel_inventory where (${kindFilter}::text is null or kind=${kindFilter}) order by starts_on desc limit 100`,
+    charterService ? [] : travelBookings(undefined, view?.id),
     !view && staff.role === "admin"
       ? sql`select b.id,l.title,b.starts_at,b.ends_at,b.traveler_snapshot->>'guests' as guests from rbc_go.bookings b join rbc_go.listings l on l.id=b.listing_id where b.status='requested' order by b.starts_at limit 100`
       : [],
@@ -43,7 +47,15 @@ export default async function TravelOperations({
             : t("Travel inventory and requests")}
         </h1>
       </header>
-      {view?.id !== "jet" &&
+      <datalist id="ezy-airports">
+        {ezyAirports.map((airport) => (
+          <option key={airport.code} value={airport.en}>
+            {airport[locale === "th" ? "th" : locale === "zh" ? "zh" : "en"]} (
+            {airport.code})
+          </option>
+        ))}
+      </datalist>
+      {!charterService &&
         staff.role === "admin" &&
         (["flight", "hotel"] as const)
           .filter((kind) => !kindFilter || kindFilter === kind)
@@ -59,7 +71,7 @@ export default async function TravelOperations({
               <summary className="cursor-pointer font-semibold">
                 {t(
                   kind === "flight"
-                    ? "Add EZY Airline departure"
+                    ? "Add EZY Airlines departure"
                     : "Add stay allotment",
                 )}
               </summary>
@@ -117,6 +129,12 @@ export default async function TravelOperations({
                     {t(label)}
                     <input
                       className="rounded border p-2"
+                      list={
+                        kind === "flight" &&
+                        ["origin", "destination"].includes(key)
+                          ? "ezy-airports"
+                          : undefined
+                      }
                       name={key}
                       type={type}
                       required={key !== "rate"}
@@ -137,18 +155,28 @@ export default async function TravelOperations({
               </form>
             </details>
           ))}
-      {view?.id !== "jet" && (
+      {!charterService && (
         <>
           <section className="ops-panel">
             <h2 className="text-xl font-bold">{t("Published inventory")}</h2>
             {!offers.length && (
               <p className="ops-note">{t("No inventory published yet.")}</p>
             )}
-            {offers.map((o, i) => (
-              <p className="border-b py-2" key={i}>
-                {o.title} · {o.destination} · {o.starts_on} · {o.available}{" "}
-                {t("remaining")}
-              </p>
+            {offers.map((o) => (
+              <div className="border-b py-2" key={o.id}>
+                {o.title} · {o.origin && o.origin + " → "}
+                {o.destination} · {o.starts_on} · {o.available} {t("remaining")}
+                {o.kind === "flight" &&
+                  !o.airline &&
+                  staff.role === "admin" && (
+                    <form action={confirmEzyFlight}>
+                      <input type="hidden" name="id" value={o.id} />
+                      <StaffSubmit>
+                        {t("Confirm this is an EZY Airlines allotment")}
+                      </StaffSubmit>
+                    </form>
+                  )}
+              </div>
             ))}
           </section>
           <section className="ops-panel">
@@ -216,10 +244,10 @@ export default async function TravelOperations({
           ))}
         </section>
       )}
-      {(!view || view.id === "jet") && (
+      {(!view || charterService) && (
         <section className="ops-panel">
-          <h2 className="text-xl font-bold">{t("Private jet requests")}</h2>
-          <JetRequests locale={locale} />
+          <h2 className="text-xl font-bold">{t("Charter quote requests")}</h2>
+          <CharterRequests locale={locale} service={charterService} />
         </section>
       )}
     </main>

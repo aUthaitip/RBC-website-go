@@ -1,9 +1,15 @@
+import { cruiseForTitle, riverCruises } from "@/lib/river-cruises";
 import { DepartureForm } from "@/components/operations/departure-form";
 import { createTranslator } from "@/lib/i18n";
 import { PhotoPicker } from "@/components/operations/photo-picker";
 import { Anchor, Ticket, Ship, MapPin } from "lucide-react";
 import { StaffSubmit } from "@/components/operations/submit-button";
-import sharp from "sharp";
+import { CruiseProfileForm } from "@/components/operations/cruise-profile-form";
+import {
+  cruisePhotoUrl,
+  cruiseProfiles,
+} from "@/lib/server/river-cruise-profiles";
+import { readRiverPhoto } from "@/lib/server/river-photo";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentStaff } from "@/lib/server/staff-auth";
@@ -13,16 +19,57 @@ import { riverDepartures, riverTickets } from "@/lib/server/river-tickets";
 async function admin() {
   if ((await currentStaff())?.role !== "admin") notFound();
 }
+async function saveCruise(_previous: string, form: FormData) {
+  "use server";
+  await admin();
+  const id = String(form.get("cruiseId") ?? "");
+  if (!riverCruises.some((cruise) => cruise.id === id)) notFound();
+  const description = String(form.get("description") ?? "").trim();
+  const fare = String(form.get("basePrice") ?? "").trim();
+  const price = fare ? Math.round(Number(fare) * 100) : null;
+  if (
+    description.length > 3000 ||
+    (fare &&
+      (!/^\d+(?:\.\d{1,2})?$/.test(fare) ||
+        price === null ||
+        price < 1 ||
+        price > 100000000))
+  )
+    return "Check the cruise description and standard fare.";
+  const photo = await readRiverPhoto(form.get("photo"));
+  if (typeof photo === "string") return photo;
+  const revision = Number(form.get("revision"));
+  if (!Number.isSafeInteger(revision) || revision < 0)
+    return "Reload the page to edit the latest cruise details.";
+  const [saved] =
+    await getDb()`update rbc_go.river_cruise_profiles set description=${description},
+    base_price_satang=${price}, photo=case when ${photo}::bytea is not null then ${photo}::bytea when ${form.has("removePhoto")} then null else photo end,
+    revision=revision+1 where cruise_id=${id} and revision=${revision} returning revision`;
+  if (!saved) return "Reload the page to edit the latest cruise details.";
+  revalidatePath("/[locale]/activities", "page");
+  revalidatePath("/[locale]/operations/activities", "page");
+  return "Cruise details saved.";
+}
 async function publish(_previous: string, form: FormData) {
   "use server";
   await admin();
   const read = (key: string) => String(form.get(key) ?? "").trim();
-  const title = read("title"),
+  const enteredTitle = read("title");
+  const cruise = cruiseForTitle(enteredTitle);
+  const title = cruise?.name ?? enteredTitle,
     pier = read("pier"),
     instructions = read("instructions"),
     time = read("time");
-  const seats = Number(read("seats")),
-    price = Math.round(Number(read("price")) * 100);
+  const seats = Number(read("seats"));
+  const fare = read("price");
+  let price = Math.round(Number(fare) * 100);
+  if (!fare && cruise) {
+    const [profile] =
+      await getDb()`select base_price_satang from rbc_go.river_cruise_profiles where cruise_id=${cruise.id}`;
+    price = profile?.base_price_satang ?? 0;
+  }
+  if (!fare && !price)
+    return "Enter a departure fare or set the standard fare first.";
   if (
     !title ||
     title.length > 150 ||
@@ -57,21 +104,8 @@ async function publish(_previous: string, form: FormData) {
     ages.length > 80
   )
     return "Check arrival, cancellation terms and child fare.";
-  const file = form.get("photo");
-  let photo: Buffer | null = null;
-  if (file instanceof File && file.size) {
-    if (file.size > 5 * 1024 * 1024) return "Choose a photo up to 5 MB.";
-    try {
-      photo = await sharp(Buffer.from(await file.arrayBuffer()), {
-        limitInputPixels: 40000000,
-      })
-        .resize({ width: 1200, withoutEnlargement: true })
-        .webp({ quality: 83 })
-        .toBuffer();
-    } catch {
-      return "Choose a valid JPG, PNG or WebP photo.";
-    }
-  }
+  const photo = await readRiverPhoto(form.get("photo"));
+  if (typeof photo === "string") return photo;
   await getDb()`insert into rbc_go.river_departures(title,pier,instructions,departs_at,price_satang,available,ends_at,cancellation,child_price_satang,child_ages,boat_photo)
     values(${title},${pier},${instructions},${time + "+07:00"},${price},${seats},${end + "+07:00"},${cancellation},${childPrice},${ages || null},${photo})`;
   revalidatePath("/[locale]/operations/activities", "page");
@@ -91,10 +125,11 @@ export default async function RiverAdmin({
   params: Promise<{ locale: string }>;
 }) {
   await admin();
-  const [{ locale }, departures, tickets] = await Promise.all([
+  const [{ locale }, departures, tickets, profiles] = await Promise.all([
     params,
     riverDepartures(),
     riverTickets(),
+    cruiseProfiles(),
   ]);
   const t = createTranslator(locale);
   const date = new Intl.DateTimeFormat(locale, {
@@ -114,6 +149,24 @@ export default async function RiverAdmin({
         <h1>{t("Chao Phraya river tickets")}</h1>
         <p>{t("Schedule departures and track payments at the pier.")}</p>
       </header>
+      <section className="ops-panel space-y-3">
+        <h2 className="text-xl font-bold">{t("Cruise profiles")}</h2>
+        {riverCruises.map((cruise) => {
+          const profile = profiles.find((row) => row.cruise_id === cruise.id);
+          return (
+            profile && (
+              <CruiseProfileForm
+                key={cruise.id}
+                name={cruise.name}
+                locale={locale}
+                profile={profile}
+                photoUrl={cruisePhotoUrl(profile)}
+                save={saveCruise}
+              />
+            )
+          );
+        })}
+      </section>
       <DepartureForm action={publish} locale={locale}>
         <div className="ops-toolbar">
           <h2>{t("Add a departure")}</h2>
@@ -126,7 +179,17 @@ export default async function RiverAdmin({
           <div className="ops-fields">
             <label>
               {t("Boat or service name")}
-              <input name="title" required maxLength={150} />
+              <input
+                name="title"
+                list="river-cruise-names"
+                required
+                maxLength={150}
+              />
+              <datalist id="river-cruise-names">
+                {riverCruises.map((cruise) => (
+                  <option key={cruise.id} value={cruise.name} />
+                ))}
+              </datalist>
             </label>
             <label>
               {t("Boarding pier")}
@@ -156,7 +219,7 @@ export default async function RiverAdmin({
                 min=".01"
                 max="1000000"
                 step=".01"
-                required
+                placeholder={t("Use the standard fare")}
               />
             </label>
             <label>

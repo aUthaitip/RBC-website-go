@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { ArrowRight, ArrowRightLeft, Search } from "lucide-react";
+import { ezyAirports, airportCity } from "@/lib/ezy-flights";
 import { services } from "@/lib/service-menu";
 import { Photo } from "@/components/rbc/common";
 import { useRBC } from "@/components/rbc/provider";
 import Link from "next/link";
 import Image from "next/image";
 import type { HomePackage, TravelOffer } from "@/lib/travel";
+import { FlightFares } from "./flight-fares";
+import flightStyles from "./flights.module.css";
 import styles from "./travel.module.css";
 
 type Service = (typeof services)[number]["id"];
@@ -56,7 +59,7 @@ export default function TravelHome({
   packages: HomePackage[];
 }) {
   const { locale, href, go, setState, amount } = useRBC();
-  const l = (en: string, th: string) => (locale === "th" ? th : en);
+  const l = (en: string, th: string, zh = en) => (locale === "th" ? th : locale === "zh" ? zh : en);
   const [service, select] = useState<Service>(
     services.find((s) => s.id === initialService)?.id ?? "bundle",
   );
@@ -70,11 +73,13 @@ export default function TravelHome({
     returnTime: "17:00",
     dropoff: "",
   });
+  const dateInput = useRef<HTMLInputElement>(null);
+  const flightOnly = service === "flight";
   const bundle = service === "bundle",
     air = bundle || service === "flight",
     stay = bundle || service === "hotel",
-    jet = service === "jet";
-  const rental = service === "car" || service === "boat";
+    charter = service === "jet" || service === "boat";
+  const rental = service === "car";
   const field = (key: keyof typeof trip, value: string | number) =>
     setTrip((old) => ({ ...old, [key]: value }));
   function choose(id: Service) {
@@ -83,7 +88,7 @@ export default function TravelHome({
   function search(event: FormEvent) {
     event.preventDefault();
     if (rental) {
-      const category = service === "car" ? "cars" : "boats";
+      const category = "cars";
       setState((s) => ({
         ...s,
         search: {
@@ -103,8 +108,8 @@ export default function TravelHome({
     } else {
       const query = new URLSearchParams({
         service,
-        from: trip.from.trim(),
-        to: trip.to.trim(),
+        from: air ? airportCity(trip.from) : trip.from.trim(),
+        to: air ? airportCity(trip.to) : trip.to.trim(),
         start: trip.start,
         end: stay ? trip.end : "",
         guests: String(trip.guests),
@@ -114,9 +119,9 @@ export default function TravelHome({
   }
   return (
     <div className={styles.page}>
-      <section className={styles.hero}>
+      <section className={flightOnly ? styles.hero + " " + flightStyles.hero : styles.hero}>
         <Image
-          src="/images/coastal-resort.webp"
+          src={flightOnly ? "/images/gulf-flight.webp" : "/images/coastal-resort.webp"}
           alt=""
           fill
           sizes="100vw"
@@ -126,7 +131,7 @@ export default function TravelHome({
         />
         <div className={styles.heroText}>
           <h1>
-            {locale === "th"
+            {flightOnly ? l("EZY Airlines flights", "เที่ยวบิน EZY Airlines", "EZY Airlines 航班") : locale === "th"
               ? "ที่พักหรูและทริปส่วนตัวในไทย"
               : locale === "zh"
                 ? "泰国奢华住宿与私人旅行"
@@ -137,7 +142,7 @@ export default function TravelHome({
       <div className={styles.wrap}>
         <section
           id="travel-booking"
-          className={styles.panel}
+          className={flightOnly ? styles.panel + " " + flightStyles.panel : styles.panel}
           aria-label={l("Plan your trip", "วางแผนการเดินทาง")}
         >
           <div className={styles.tabs}>
@@ -170,30 +175,30 @@ export default function TravelHome({
               </Link>
             </section>
           ) : (
-            <form key={service} onSubmit={search} className={styles.form}>
-              {(air || jet) && (
+            <form key={service} onSubmit={search} className={flightOnly ? styles.form + " " + flightStyles.searchForm : styles.form}>
+              {flightOnly && <h2>{l("Find a flight", "ค้นหาเที่ยวบิน", "搜索航班")}</h2>}
+              {(air || charter) && (
                 <label>
-                  {l("Flying from", "บินจาก")}
+                  {service === "boat" ? l("Departure marina", "ท่าเรือต้นทาง", "出发码头") : l("Flying from", "บินจาก")}
                   <input
                     required
                     maxLength={80}
-                    list="travel-origins"
+                    list={air ? "ezy-airports" : service === "boat" ? undefined : "travel-origins"}
                     value={trip.from}
                     onChange={(e) => field("from", e.target.value)}
-                    placeholder={l("Origin airport", "สนามบินต้นทาง")}
+                    placeholder={service === "boat" ? l("Pier or marina", "ชื่อท่าเรือหรือมารีนา", "码头名称") : l("Origin airport", "สนามบินต้นทาง")}
                   />
                 </label>
               )}
+              {flightOnly && <button type="button" className={flightStyles.swap} aria-label={l("Swap airports","สลับสนามบิน","交换机场")} onClick={() => setTrip((old) => ({...old, from:old.to, to:old.from}))}><ArrowRightLeft size={18}/></button>}
               <label>
-                {service === "boat"
-                  ? l("Departure marina", "ท่าเรือต้นทาง")
-                  : service === "car"
+                {service === "car"
                     ? l("Pickup location", "จุดรับรถ")
-                    : l("Destination", "จุดหมายปลายทาง")}
+                    : l("Destination", "จุดหมายปลายทาง", "目的地")}
                 <input
                   required
                   maxLength={80}
-                  list="travel-destinations"
+                  list={air ? "ezy-airports" : service === "boat" ? undefined : "travel-destinations"}
                   value={trip.to}
                   onChange={(e) => field("to", e.target.value)}
                   placeholder={l("City or location", "เมืองหรือสถานที่")}
@@ -202,9 +207,10 @@ export default function TravelHome({
               <label>
                 {service === "hotel"
                   ? l("Check-in", "เช็กอิน")
-                  : l("Start date", "วันเดินทาง")}
+                  : l("Start date", "วันเดินทาง", "出发日期")}
                 <input
                   required
+                  ref={dateInput}
                   type="date"
                   min={new Intl.DateTimeFormat("sv-SE", {
                     timeZone: "Asia/Bangkok",
@@ -234,7 +240,7 @@ export default function TravelHome({
                 </label>
               )}
               <label>
-                {l("Guests", "ผู้เดินทาง")}
+                {l("Guests", "ผู้เดินทาง", "乘客人数")}
                 <input
                   required
                   type="number"
@@ -280,16 +286,23 @@ export default function TravelHome({
                 </>
               )}
               <button className={styles.cta}>
-                {jet
-                  ? l("Request a quote", "ขอใบเสนอราคา")
+                {flightOnly ? <><Search size={17}/>{l("Search flights","ค้นหาเที่ยวบิน","搜索航班")}</> : charter
+                  ? l("Request a quote", "ขอใบเสนอราคา", "申请报价")
                   : bundle
                     ? l("Search packages", "ค้นหาแพ็กเกจ")
                     : l("Search", "ค้นหา")}
-                <ArrowRight size={16} />
+                {!flightOnly && <ArrowRight size={16} />}
               </button>
             </form>
           )}
         </section>
+        {flightOnly && <FlightFares locale={locale} onChoose={(from,to) => {
+          setTrip((old) => ({...old,from,to}));
+          dateInput.current?.focus();
+        }}/>}
+        <datalist id="ezy-airports">
+          {ezyAirports.map((airport) => <option key={airport.code} value={airport.en}>{l(airport.en,airport.th,airport.zh)} ({airport.code})</option>)}
+        </datalist>
         <datalist id="travel-origins">
           {[...new Set(offers.map((o) => o.origin).filter(Boolean))].map(
             (v) => (
@@ -314,11 +327,9 @@ export default function TravelHome({
                   </h3>
                   <p>{l(p.detail, p.thai)}</p>
                   <b className={styles.tripAction}>
-                    {p.id === "jet"
-                      ? l("Request a quote", "ขอใบเสนอราคา")
-                      : p.id === "boat"
-                        ? l("Find a yacht", "ค้นหาเรือยอชต์")
-                        : l("Find a car", "ค้นหารถ")}
+                    {p.id === "jet" || p.id === "boat"
+                      ? l("Request a quote", "ขอใบเสนอราคา", "申请报价")
+                      : l("Find a car", "ค้นหารถ")}
                   </b>
                 </div>
               </a>
@@ -347,7 +358,7 @@ export default function TravelHome({
                       }),
                   )}
                 >
-                  <small>EZY Airline · {p.flight}</small>
+                  <small>EZY Airlines · {p.flight}</small>
                   <h3>
                     {p.origin} → {p.destination}
                   </h3>
@@ -378,16 +389,12 @@ export default function TravelHome({
                 </h3>
                 <p>
                   {l(
-                    "Choose a city, then enter your dates to check EZY Airline flights and accommodation availability.",
-                    "เลือกเมือง แล้วระบุวันเดินทางเพื่อค้นหาเที่ยวบิน EZY Airline พร้อมที่พัก",
+                    "Choose a city, then enter your dates to check EZY Airlines flights and accommodation availability.",
+                    "เลือกเมือง แล้วระบุวันเดินทางเพื่อค้นหาเที่ยวบิน EZY Airlines พร้อมที่พัก",
                   )}
                 </p>
                 <div className={styles.cityLinks}>
-                  {[
-                    ["Phuket", "ภูเก็ต"],
-                    ["Chiang Mai", "เชียงใหม่"],
-                    ["Bangkok", "กรุงเทพฯ"],
-                  ].map(([city, thai]) => (
+                  {ezyAirports.map(({en: city, th: thai, zh}) => (
                     <a
                       href="#travel-booking"
                       key={city}
@@ -396,7 +403,7 @@ export default function TravelHome({
                         field("to", city);
                       }}
                     >
-                      {l(city, thai)} <ArrowRight size={14} />
+                      {l(city, thai, zh)} <ArrowRight size={14} />
                     </a>
                   ))}
                 </div>
@@ -477,7 +484,7 @@ export default function TravelHome({
                   )}
                 >
                   <small>
-                    {o.kind === "flight" ? "EZY Airline" : l("Stay", "ที่พัก")}{" "}
+                    {o.kind === "flight" ? "EZY Airlines" : l("Stay", "ที่พัก")}{" "}
                     · {o.destination}
                   </small>
                   <h3>

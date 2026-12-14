@@ -1,4 +1,5 @@
 "use server";
+import { airportCity } from "@/lib/ezy-flights";
 import { decidePartnerBooking } from "@/lib/server/partner-bookings";
 import { dispatchNotifications } from "@/lib/server/dispatch-notifications";
 import { currentStaff } from "@/lib/server/staff-auth";
@@ -11,10 +12,10 @@ export async function publishTravel(data: FormData) {
   const read = (key: string) => String(data.get(key) ?? "").trim();
   const kind = read("kind"),
     title = read("title"),
-    destination = read("destination"),
+    destination = airportCity(read("destination")),
     start = read("start");
   const flight = kind === "flight",
-    origin = flight ? read("origin") : "",
+    origin = flight ? airportCity(read("origin")) : "",
     end = flight ? start : read("end");
   const amount = (key: string) => Math.round(Number(read(key)) * 100);
   const price = amount("price"),
@@ -28,7 +29,8 @@ export async function publishTravel(data: FormData) {
     !destination ||
     destination.length > 80 ||
     origin.length > 80 ||
-    (flight && !origin) ||
+    (flight &&
+      (!origin || origin.toLowerCase() === destination.toLowerCase())) ||
     !/^\d{4}-\d{2}-\d{2}$/.test(start) ||
     (!flight && end <= start) ||
     ![available, capacity, price, rate].every(Number.isSafeInteger) ||
@@ -42,7 +44,7 @@ export async function publishTravel(data: FormData) {
   )
     throw new Error("Check inventory details");
   const sql = getDb();
-  await sql`insert into rbc_go.travel_inventory(kind,title,origin,destination,starts_on,ends_on,capacity,available,price_satang,package_satang) values(${kind},${title},${origin},${destination},${start},${end},${capacity},${available},${price},${rate})`;
+  await sql`insert into rbc_go.travel_inventory(airline,kind,title,origin,destination,starts_on,ends_on,capacity,available,price_satang,package_satang) values(${flight ? "EZY Airlines" : null},${kind},${title},${origin},${destination},${start},${end},${capacity},${available},${price},${rate})`;
   revalidatePath("/[locale]/operations/travel", "page");
 }
 
@@ -57,5 +59,14 @@ export async function quoteRental(form: FormData) {
     true,
   );
   dispatchNotifications();
+  revalidatePath("/[locale]/operations/travel", "page");
+}
+
+export async function confirmEzyFlight(data: FormData) {
+  if ((await currentStaff())?.role !== "admin")
+    throw new Error("Staff administrator required");
+  const id = String(data.get("id") ?? "");
+  await getDb()`update rbc_go.travel_inventory set airline='EZY Airlines'
+    where id=${id} and kind='flight' and airline is null`;
   revalidatePath("/[locale]/operations/travel", "page");
 }

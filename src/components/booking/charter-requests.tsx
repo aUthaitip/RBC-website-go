@@ -1,18 +1,20 @@
 import { createTranslator } from "@/lib/i18n";
 import { StaffSubmit } from "@/components/operations/submit-button";
 import { DisplayPrice } from "@/components/customer/display-price";
-import { jetRequests } from "@/lib/server/jet-requests";
-import { updateJet } from "@/app/[locale]/travel/jet-actions";
-export async function JetRequests({
+import { charterRequests } from "@/lib/server/charter-requests";
+import { updateCharter } from "@/app/[locale]/travel/charter-actions";
+export async function CharterRequests({
   customer,
   locale,
+  service,
   items: provided,
 }: {
   customer?: string;
   locale: string;
-  items?: Array<Awaited<ReturnType<typeof jetRequests>>[number]>;
+  service?: "boat" | "jet";
+  items?: Array<Awaited<ReturnType<typeof charterRequests>>[number]>;
 }) {
-  const items = provided ?? (await jetRequests(customer)),
+  const items = provided ?? (await charterRequests(customer, service)),
     t = createTranslator(locale),
     l = (en: string, th: string) => (locale === "th" ? th : t(en));
   if (!items.length)
@@ -33,8 +35,10 @@ export async function JetRequests({
           className="space-y-2 rounded-xl border bg-card p-5"
         >
           <h3 className="text-lg font-bold">
-            {l("Private jet", "เครื่องบินส่วนตัว")} · {item.origin} →{" "}
-            {item.destination}
+            {item.service === "boat"
+              ? t("Boat charter")
+              : l("Private jet", "เครื่องบินส่วนตัว")}{" "}
+            · {item.origin} → {item.destination}
           </h3>
           <p>
             {item.departure} · {item.guests} {l("guests", "คน")} ·{" "}
@@ -63,7 +67,7 @@ export async function JetRequests({
           )}
           {((!customer && item.status === "requested") ||
             (customer && item.status === "offered")) && (
-            <form action={updateJet} className="grid max-w-lg gap-3">
+            <form action={updateCharter} className="grid max-w-lg gap-3">
               <input type="hidden" name="id" value={item.id} />
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="revision" value={item.revision} />
@@ -97,7 +101,11 @@ export async function JetRequests({
               ) : (
                 <>
                   <label>
-                    {t("Aircraft, schedule and inclusions")}
+                    {t(
+                      item.service === "boat"
+                        ? "Boat, itinerary and inclusions"
+                        : "Aircraft, schedule and inclusions",
+                    )}
                     <textarea
                       className="block w-full rounded border p-2"
                       required

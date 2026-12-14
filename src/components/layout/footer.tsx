@@ -23,8 +23,8 @@ export function Footer() {
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-7 text-white/65">
             {locale === "th"
-              ? "เที่ยวบิน EZY Airline ที่พัก และทริปส่วนตัวทั่วไทย"
-              : "EZY Airline flights, stays and private travel in Thailand."}
+              ? "เที่ยวบิน EZY Airlines ที่พัก และทริปส่วนตัวทั่วไทย"
+              : "EZY Airlines flights, stays and private travel in Thailand."}
           </p>
         </div>
         {[
